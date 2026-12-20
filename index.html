@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#102e37" />
+  <meta name="description" content="Pantau jadwal Piket Siaga Nataru Pelayanan Teknik ULP Gunungsitoli." />
+  <title>Piket Siaga Nataru · ULP Gunungsitoli</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#atas" aria-label="Piket Siaga Nataru, ke atas halaman">
+      <img src="assets/logo.svg" alt="" class="brand-mark" />
+      <span><b>Piket Siaga</b><small>ULP Gunungsitoli · UP3 Nias</small></span>
+    </a>
+    <nav><a href="#piket">Piket hari ini</a><a href="#jadwal">Jadwal lengkap</a></nav>
+    <a class="top-link" href="#jadwal">Buka jadwal <span>↗</span></a>
+  </header>
+
+  <main id="atas">
+    <section class="hero">
+      <div class="hero-copy">
+        <div class="eyebrow"><span class="pulse"></span> SIAGA NATAL &amp; TAHUN BARU</div>
+        <h1>Jaga terang,<br /><em>siap melayani.</em></h1>
+        <p>Informasi petugas Piket Siaga Nataru Pelayanan Teknik ULP Gunungsitoli, dalam satu pandangan.</p>
+        <div class="hero-meta"><span class="calendar-icon">▦</span><span><b>18 Desember 2026 – 08 Januari 2027</b><small>Gunungsitoli · WIB (UTC+7)</small></span></div>
+      </div>
+      <div class="hero-art" aria-hidden="true"><div class="sun-disc"></div><div class="art-ring ring-one"></div><div class="art-ring ring-two"></div><img src="assets/teknisi-ceria.png" alt="" /><div class="art-tag"><span>●</span> SIAGA BERSAMA</div></div>
+      <div class="hero-bottom"><span>PELAYANAN TEKNIK</span><span>—</span><span>CEPAT · AMAN · ANDAL</span></div>
+    </section>
+
+    <section class="live-section content" id="piket">
+      <div class="section-heading"><div><div class="eyebrow dark-eyebrow">MONITOR PETUGAS</div><h2>Giliran piket</h2></div><div class="today-chip"><span class="pulse"></span><span id="todayLabel">Memuat tanggal…</span></div></div>
+      <div class="shift-controls"><div class="shift-strip" id="shiftStrip" aria-label="Ringkasan waktu shift"></div><button class="return-current" id="returnCurrent" type="button">◎ Piket saat ini</button></div>
+      <div class="carousel" id="carousel">
+        <article class="shift-card neighbor previous" id="previousCard" role="button" tabindex="0" aria-label="Tampilkan giliran sebelumnya"><div class="card-top"><span class="shift-status">SEBELUMNYA</span><button class="share-icon" id="sharePrevious" aria-label="Bagikan kartu piket sebelumnya">↗</button></div><div class="neighbor-info"><small id="previousDate"></small><h3 id="previousShift">—</h3><p id="previousSummary">—</p></div><img class="card-tech" id="previousImage" alt="Ilustrasi petugas piket" /></article>
+        <article class="shift-card current" id="currentCard"><div class="current-sheen"></div><div class="card-top"><span class="shift-status"><i></i> <span id="currentStatus">SEDANG BERLANGSUNG</span></span><button class="share-icon" id="shareCurrent" aria-label="Bagikan kartu piket saat ini">↗</button></div><div class="current-info"><div class="current-date" id="currentDate"></div><h3 id="currentShift">—</h3><div class="time-pill" id="currentTime">—</div><div class="crew-count" id="crewCount"></div></div><div class="crew-list" id="currentCrew"></div><img class="main-tech" id="currentImage" alt="Ilustrasi petugas pelayanan teknik mengenakan APD" /><div class="card-footer"><span>ULP GUNUNGSITOLI</span></div></article>
+        <article class="shift-card neighbor next" id="nextCard" role="button" tabindex="0" aria-label="Tampilkan giliran berikutnya"><div class="card-top"><span class="shift-status">BERIKUTNYA</span><button class="share-icon" id="shareNext" aria-label="Bagikan kartu piket berikutnya">↗</button></div><div class="neighbor-info"><small id="nextDate"></small><h3 id="nextShift">—</h3><p id="nextSummary">—</p></div><img class="card-tech" id="nextImage" alt="Ilustrasi petugas piket" /></article>
+      </div>
+      <div class="carousel-controls"><button id="prevBtn" aria-label="Lihat giliran sebelumnya">←</button><span id="carouselCounter">01 / 03</span><button id="nextBtn" aria-label="Lihat giliran berikutnya">→</button><span class="control-hint">Geser kartu untuk menjelajah shift</span></div>
+      <div class="period-notice" id="periodNotice" hidden></div>
+    </section>
+
+    <section class="schedule-section" id="jadwal">
+      <div class="content">
+        <div class="schedule-head"><div><div class="eyebrow dark-eyebrow">SATU PERIODE, SEMUA AREA</div><h2>Lihat jadwal lengkap</h2><p>Telusuri petugas menurut tanggal, shift, area, atau nama.</p></div><div class="schedule-total"><b id="scheduleTotal">—</b><span>penugasan terjadwal</span></div></div>
+        <div class="filter-panel">
+          <label class="filter-field"><span>Mulai tanggal</span><input type="date" id="dateFrom" /></label>
+          <label class="filter-field"><span>Sampai tanggal</span><input type="date" id="dateTo" /></label>
+          <label class="filter-field name-filter"><span>Nama petugas</span><div class="input-wrap"><span>⌕</span><input type="search" id="nameFilter" placeholder="Cari nama petugas…" autocomplete="off" /></div></label><label class="filter-field area-filter"><span>Area / tim</span><div class="input-wrap"><span>⌕</span><input type="search" id="areaFilter" placeholder="Cari area / tim…" autocomplete="off" /></div></label>
+          <label class="filter-field"><span>Shift</span><select id="shiftFilter"><option value="all">Semua shift</option><option>Pagi</option><option>Sore</option><option>Malam</option></select></label>
+          <button class="clear-btn" id="clearFilters">Atur ulang</button>
+        </div>
+        <div class="result-bar"><span id="resultText">Menyiapkan jadwal…</span><button class="pdf-btn" id="pdfBtn"><span>⇩</span> Simpan sebagai PDF</button></div>
+        <div class="table-wrap"><table><thead><tr><th>TANGGAL</th><th>SHIFT</th><th>AREA / TIM</th><th>PETUGAS</th></tr></thead><tbody id="scheduleRows"></tbody></table></div></div>
+        <div class="data-note" id="dataNote"></div>
+      </div>
+    </section>
+
+    <section class="closing content"><div class="closing-mark">✳</div><div><div class="eyebrow dark-eyebrow">SIAP MENJAGA</div><h2>Terang sampai tujuan.</h2><p>Terima kasih untuk seluruh petugas pelayanan teknik yang bersiaga selama Nataru.</p></div><div class="closing-line"></div></section>
+  </main>
+  <footer><a class="footer-brand" href="#atas"><img src="assets/logo.svg" alt="" /> <b>Piket Siaga Nataru</b></a><span>Pelayanan Teknik · ULP Gunungsitoli UP3 Nias</span><span>18.12.2026 — 08.01.2027</span></footer>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="schedule.js"></script><script src="app.js"></script>
+</body>
+</html>
