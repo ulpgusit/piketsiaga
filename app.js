@@ -50,14 +50,14 @@
     card.classList.toggle('is-empty',!slot);
     card.setAttribute('aria-disabled',String(!slot));
     shareButton.disabled=!slot;
-    if(!slot){$(prefix+'Date').textContent='—';$(prefix+'Shift').textContent='—';$(prefix+'Summary').textContent='Batas tampilan tiga giliran';$(prefix+'Image').removeAttribute('src');return;}
+    if(!slot){$(prefix+'Date').textContent='—';$(prefix+'Shift').textContent='—';$(prefix+'Summary').textContent='Tidak ada giliran lain';$(prefix+'Image').removeAttribute('src');return;}
     $(prefix+'Date').textContent=fmtShort(slot.date)+' · '+slot.shift.display;
     $(prefix+'Shift').textContent=slot.shift.name;
     $(prefix+'Summary').textContent=summary(slot.date,slot.shift.name);
     $(prefix+'Image').src=techs[artIndex%techs.length];
   }
   function renderCards(){
-    const current=getSlot(viewedIndex), previous=viewedIndex>minViewIndex?getSlot(viewedIndex-1):null, next=viewedIndex<maxViewIndex?getSlot(viewedIndex+1):null;
+    const current=getSlot(viewedIndex), previous=viewedIndex>0?getSlot(viewedIndex-1):null, next=viewedIndex<slots.length-1?getSlot(viewedIndex+1):null;
     const live=isLive(current);
     $('todayLabel').textContent = fmtDate(today);
     $('currentStatus').textContent=live?'SEDANG BERLANGSUNG':(today<data.start?'MULAI 18 DESEMBER':(today>data.end?'PERIODE BERAKHIR':'PILIHAN SHIFT'));
@@ -70,7 +70,7 @@
     $('currentImage').src=techs[(current.index+Math.floor(viewedIndex/3))%techs.length];
     renderNeighbor('previous',previous,viewedIndex+1);
     renderNeighbor('next',next,viewedIndex+2);
-    $('carouselCounter').textContent=`${viewedIndex-minViewIndex+1} / ${maxViewIndex-minViewIndex+1}`;
+    $('carouselCounter').textContent=`${viewedIndex+1} / ${slots.length}`;
     $('periodNotice').hidden=today>=data.start&&today<=data.end;
     if(today<data.start) $('periodNotice').textContent=`Jadwal dimulai ${fmtDate(data.start)}. Kartu menampilkan giliran pertama yang akan datang.`;
     else $('periodNotice').textContent='Periode jadwal ini telah berakhir. Pilih tanggal atau rentang sebelumnya di bagian jadwal lengkap.';
@@ -83,7 +83,15 @@
     const from=$('dateFrom').value, to=$('dateTo').value, name=$('nameFilter').value.trim().toLocaleLowerCase('id-ID'), areaFilter=$('areaFilter').value.trim().toLocaleLowerCase('id-ID'), shift=$('shiftFilter').value;
     const rows=entries.filter(e=>(!from||e.date>=from)&&(!to||e.date<=to)&&(!name||e.name.toLocaleLowerCase('id-ID').includes(name))&&(!areaFilter||e.area.toLocaleLowerCase('id-ID').includes(areaFilter))&&(shift==='all'||e.shift===shift)).sort((a,b)=>a.date.localeCompare(b.date)||shifts.findIndex(s=>s.name===a.shift)-shifts.findIndex(s=>s.name===b.shift)||a.area.localeCompare(b.area));
     const body=$('scheduleRows');body.replaceChildren();
-    for(const row of rows){const tr=document.createElement('tr');const dt=document.createElement('td');dt.className='date-cell';const dateButton=document.createElement('button');dateButton.className='table-filter-link';dateButton.dataset.filter='date';dateButton.dataset.value=row.date;dateButton.textContent=fmtShort(row.date)+(row.date.startsWith('2027')?' 2027':' 2026');dt.append(dateButton);const sh=document.createElement('td');const badge=document.createElement('span');badge.className='shift-badge '+row.shift.toLowerCase();badge.textContent=row.shift;sh.append(badge);const area=document.createElement('td');area.className='area-cell';const areaButton=document.createElement('button');areaButton.className='table-filter-link';areaButton.dataset.filter='area';areaButton.dataset.value=row.area;areaButton.textContent=row.area;area.append(areaButton);const person=document.createElement('td');person.className='person-cell';const nameButton=document.createElement('button');nameButton.className='table-filter-link';nameButton.dataset.filter='name';nameButton.dataset.value=row.name;nameButton.textContent=row.name;person.append(nameButton);tr.append(dt,sh,area,person);body.append(tr);}
+    const byDate=new Map();for(const row of rows){if(!byDate.has(row.date))byDate.set(row.date,[]);byDate.get(row.date).push(row);}
+    for(const [date,dayRows] of byDate){
+      const groupTr=document.createElement('tr'),groupTd=document.createElement('td');groupTd.colSpan=4;const details=document.createElement('details');details.className='schedule-day';
+      const summary=document.createElement('summary'),dateLabel=document.createElement('span'),count=document.createElement('span'),chevron=document.createElement('span');
+      dateLabel.className='schedule-day-date';dateLabel.textContent=fmtShort(date)+(date.startsWith('2027')?' 2027':' 2026');count.className='schedule-day-count';count.textContent=`${dayRows.length} jadwal`;chevron.className='schedule-day-chevron';chevron.textContent='⌄';summary.append(dateLabel,count,chevron);details.append(summary);
+      const inner=document.createElement('table');inner.className='day-entries';const innerBody=document.createElement('tbody');
+      for(const row of dayRows){const tr=document.createElement('tr');const dateCell=document.createElement('td');dateCell.className='date-cell';const dateButton=document.createElement('button');dateButton.className='table-filter-link';dateButton.dataset.filter='date';dateButton.dataset.value=row.date;dateButton.textContent=fmtShort(row.date)+(row.date.startsWith('2027')?' 2027':' 2026');dateCell.append(dateButton);const shiftCell=document.createElement('td'),badge=document.createElement('span');badge.className='shift-badge '+row.shift.toLowerCase();badge.textContent=row.shift;shiftCell.append(badge);const areaCell=document.createElement('td');areaCell.className='area-cell';const areaButton=document.createElement('button');areaButton.className='table-filter-link';areaButton.dataset.filter='area';areaButton.dataset.value=row.area;areaButton.textContent=row.area;areaCell.append(areaButton);const personCell=document.createElement('td');personCell.className='person-cell';const nameButton=document.createElement('button');nameButton.className='table-filter-link';nameButton.dataset.filter='name';nameButton.dataset.value=row.name;nameButton.textContent=row.name;personCell.append(nameButton);tr.append(dateCell,shiftCell,areaCell,personCell);innerBody.append(tr);}
+      inner.append(innerBody);details.append(inner);groupTd.append(details);groupTr.append(groupTd);body.append(groupTr);
+    }
     $('resultText').textContent=`Menampilkan ${rows.length} dari ${entries.length} penugasan yang tervalidasi`;
     $('scheduleTotal').textContent=entries.length;
   }
@@ -119,17 +127,16 @@
   $('dateFrom').addEventListener('change',renderTable);$('dateTo').addEventListener('change',renderTable);$('nameFilter').addEventListener('input',renderTable);$('areaFilter').addEventListener('input',renderTable);$('shiftFilter').addEventListener('change',renderTable);
   $('scheduleRows').addEventListener('click',e=>{const link=e.target.closest('.table-filter-link');if(!link)return;const value=link.dataset.value;if(link.dataset.filter==='date'){$('dateFrom').value=value;$('dateTo').value=value;$('nameFilter').value='';$('areaFilter').value='';$('shiftFilter').value='all';}else if(link.dataset.filter==='area'){$('dateFrom').value=data.start;$('dateTo').value=data.end;$('areaFilter').value=value;$('nameFilter').value='';$('shiftFilter').value='all';}else{$('dateFrom').value=data.start;$('dateTo').value=data.end;$('nameFilter').value=value;$('areaFilter').value='';$('shiftFilter').value='all';}renderTable();document.querySelector('.filter-panel').scrollIntoView({behavior:'smooth',block:'center'});});
   $('clearFilters').addEventListener('click',()=>{$('dateFrom').value=data.start;$('dateTo').value=data.end;$('nameFilter').value='';$('areaFilter').value='';$('shiftFilter').value='all';renderTable();});
-  const moveView=delta=>{viewedIndex=Math.max(minViewIndex,Math.min(maxViewIndex,viewedIndex+delta));renderCards();};
+  const moveView=delta=>{viewedIndex=Math.max(0,Math.min(slots.length-1,viewedIndex+delta));renderCards();};
   let autoStopped=false;
   $('prevBtn').addEventListener('click',()=>moveView(-1));$('nextBtn').addEventListener('click',()=>moveView(1));$('returnCurrent').addEventListener('click',()=>{viewedIndex=baseIndex;renderCards();autoStopped=true;clearInterval(autoTimer);});$('pdfBtn').addEventListener('click',exportPDF);
   $('shareCurrent').addEventListener('click',()=>shareCard(getSlot(viewedIndex),isLive(getSlot(viewedIndex))?'PIKET SAAT INI':'GILIRAN TERPILIH',$('currentImage').src));
-  $('sharePrevious').addEventListener('click',e=>{e.stopPropagation();if(viewedIndex>minViewIndex)shareCard(getSlot(viewedIndex-1),'GILIRAN SEBELUMNYA',$('previousImage').src);});
-  $('shareNext').addEventListener('click',e=>{e.stopPropagation();if(viewedIndex<maxViewIndex)shareCard(getSlot(viewedIndex+1),'GILIRAN BERIKUTNYA',$('nextImage').src);});
+  $('sharePrevious').addEventListener('click',e=>{e.stopPropagation();if(viewedIndex>0)shareCard(getSlot(viewedIndex-1),'GILIRAN SEBELUMNYA',$('previousImage').src);});
+  $('shareNext').addEventListener('click',e=>{e.stopPropagation();if(viewedIndex<slots.length-1)shareCard(getSlot(viewedIndex+1),'GILIRAN BERIKUTNYA',$('nextImage').src);});
   [['previousCard',-1],['nextCard',1]].forEach(([id,delta])=>{const card=$(id);card.addEventListener('click',e=>{if(e.target.closest('.share-icon'))return;if(!card.classList.contains('is-empty'))moveView(delta);});card.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&!card.classList.contains('is-empty')){e.preventDefault();moveView(delta);}});});
   let touchX=0;const carousel=$('carousel');carousel.addEventListener('touchstart',e=>touchX=e.changedTouches[0].screenX,{passive:true});carousel.addEventListener('touchend',e=>{const dx=e.changedTouches[0].screenX-touchX;if(Math.abs(dx)>55)moveView(dx<0?1:-1);},{passive:true});
   const advanceView=()=>{viewedIndex=viewedIndex>=maxViewIndex?minViewIndex:viewedIndex+1;renderCards();};
   let autoTimer=setInterval(advanceView,15000);carousel.addEventListener('mouseenter',()=>clearInterval(autoTimer));carousel.addEventListener('mouseleave',()=>{if(!autoStopped)autoTimer=setInterval(advanceView,15000);});
-  $('dataNote').textContent=`Jadwal ${data.start} sampai ${data.end} telah ditranskripsi dari kedua foto (10 area, 3 shift). Mohon cek ulang ejaan nama yang kurang jelas pada scan. Jam shift: Pagi 08.00–16.00, Sore 16.00–22.00, Malam 22.00–08.00 WIB.`;
   buildStrip();renderCards();renderTable();
 })();
 
