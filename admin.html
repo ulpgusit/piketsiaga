@@ -6,17 +6,17 @@
   <meta name="robots" content="noindex, nofollow" />
   <meta name="theme-color" content="#102e37" />
   <title>Admin · Piket Siaga Nataru</title>
-  <link rel="icon" href="favicon.svg?v=20261221b" type="image/svg+xml" />
+  <link rel="icon" href="favicon.svg?v=20261221d" type="image/svg+xml" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="admin.css?v=20261221b" />
+  <link rel="stylesheet" href="admin.css?v=20261221d" />
 </head>
 <body>
   <!-- ===== Gerbang PIN ===== -->
   <section class="gate" id="gate">
     <form class="gate-card" id="pinForm" autocomplete="off">
-      <img src="assets/logo.svg?v=20261221b" alt="" width="84" height="84" />
+      <img src="assets/logo.svg?v=20261221d" alt="" width="84" height="84" />
       <h1>Admin Jadwal Piket</h1>
       <p>Masukkan PIN 6 digit untuk mengelola jadwal.</p>
       <div class="pin-boxes" id="pinBoxes">
@@ -31,9 +31,10 @@
   <!-- ===== Aplikasi admin ===== -->
   <div class="app" id="app" hidden>
     <header class="a-top">
-      <a class="a-brand" href="./" title="Ke halaman publik"><img src="assets/logo.svg?v=20261221b" alt="" width="40" height="40" /><span><b>Admin Jadwal</b><small>Piket Siaga Nataru</small></span></a>
+      <a class="a-brand" href="./" title="Ke halaman publik"><img src="assets/logo.svg?v=20261221d" alt="" width="40" height="40" /><span><b>Admin Jadwal</b><small>Piket Siaga Nataru</small></span></a>
       <div class="save-state" id="saveState"><span class="dot"></span><span id="saveText">Draf tersimpan</span></div>
       <div class="a-top-actions">
+        <button class="btn publish-btn" id="quickPublish" type="button" title="Simpan perubahan dan perbarui situs di GitHub">Simpan &amp; terbitkan</button>
         <a class="btn ghost" id="previewLink" href="index.html?pratinjau=1" target="_blank" rel="noopener">Pratinjau</a>
         <button class="btn ghost" id="logoutBtn" type="button">Keluar</button>
       </div>
@@ -160,10 +161,26 @@
           </div>
         </div>
 
-        <div class="card">
+        <div class="card" id="ghCard">
           <div class="step">C</div>
-          <h3>Terbitkan langsung ke GitHub Pages</h3>
-          <p>Jika situs ini di-hosting di GitHub Pages, admin dapat memperbarui <code>schedule.js</code> langsung. Perlu <b>fine-grained personal access token</b> dengan izin <i>Contents: Read and write</i> khusus untuk repositori situs ini.</p>
+          <h3>Hubungkan ke GitHub (cukup sekali per perangkat)</h3>
+          <div class="status-line" id="ghStatus"></div>
+          <p>Setelah terhubung, tombol <b>Simpan &amp; terbitkan</b> di bagian atas langsung memperbarui situs di GitHub. Tidak perlu unduh/upload file lagi.</p>
+          <p>Agar halaman ini boleh mengubah file di GitHub, perlu <b>token</b>, yaitu semacam “kunci akses” dari akun GitHub Anda. Token dibuat sekali, lalu disimpan di perangkat ini.</p>
+          <details class="howto">
+            <summary>Cara membuat token (± 2 menit)</summary>
+            <ol>
+              <li>Login ke <b>github.com</b> → klik foto profil (kanan atas) → <b>Settings</b>.</li>
+              <li>Menu kiri paling bawah: <b>Developer settings</b> → <b>Personal access tokens</b> → <b>Fine-grained tokens</b> → <b>Generate new token</b>.</li>
+              <li><b>Token name</b>: bebas, mis. <i>Admin Piket Siaga</i>. <b>Expiration</b>: mis. 90 hari.</li>
+              <li><b>Repository access</b>: pilih <b>Only select repositories</b> → pilih repositori situs ini saja.</li>
+              <li><b>Permissions</b> → <b>Repository permissions</b> → cari <b>Contents</b> → ubah ke <b>Read and write</b>. Yang lain biarkan.</li>
+              <li>Klik <b>Generate token</b>, lalu <b>salin</b> token (diawali <code>github_pat_</code>). Token hanya ditampilkan sekali.</li>
+              <li>Tempel di kolom <b>Token</b> di bawah, lalu klik <b>Hubungkan &amp; uji</b>. Selesai: berikutnya cukup klik <b>Simpan &amp; terbitkan</b> di atas.</li>
+            </ol>
+            <p>Token ini hanya bisa mengubah isi repositori situs ini. Jangan bagikan ke orang lain. Jika bocor, hapus di halaman yang sama (tombol <b>Delete</b>) lalu buat yang baru.</p>
+          </details>
+          <p class="hint">Pemilik &amp; repositori terisi otomatis dari alamat situs (<i>akun</i>.github.io/<i>repositori</i>). Branch biasanya <code>main</code>, path <code>schedule.js</code>.</p>
           <div class="form-grid">
             <label class="field"><span>Pemilik (owner)</span><input type="text" id="ghOwner" placeholder="nama-akun" /></label>
             <label class="field"><span>Repositori</span><input type="text" id="ghRepo" placeholder="piket-siaga" /></label>
@@ -171,8 +188,12 @@
             <label class="field"><span>Path file</span><input type="text" id="ghPath" placeholder="schedule.js" /></label>
             <label class="field wide"><span>Token</span><input type="password" id="ghToken" placeholder="github_pat_…" autocomplete="off" /></label>
           </div>
-          <label class="check"><input type="checkbox" id="ghRemember" /> Ingat token di perangkat ini (jangan dicentang di komputer bersama)</label>
-          <div class="row-gap" style="margin-top:14px"><button class="btn primary" id="ghPublish" type="button">Terbitkan ke GitHub</button></div>
+          <label class="check"><input type="checkbox" id="ghRemember" checked /> Ingat token di perangkat ini (hilangkan centang jika memakai komputer bersama/warnet)</label>
+          <div class="row-gap wrap" style="margin-top:14px">
+            <button class="btn soft" id="ghTest" type="button">Hubungkan &amp; uji</button>
+            <button class="btn primary" id="ghPublish" type="button">Terbitkan ke GitHub</button>
+            <button class="btn ghost-dark" id="ghForget" type="button">Lupakan token</button>
+          </div>
           <pre class="log" id="ghLog" hidden></pre>
         </div>
 
@@ -189,8 +210,8 @@
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script src="schedule.js?v=20261221b"></script>
-  <script src="xlsx-import.js?v=20261221b"></script>
-  <script src="admin.js?v=20261221b"></script>
+  <script src="schedule.js?v=20261221d"></script>
+  <script src="xlsx-import.js?v=20261221d"></script>
+  <script src="admin.js?v=20261221d"></script>
 </body>
 </html>

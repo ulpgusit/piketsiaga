@@ -7,7 +7,7 @@
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const clone = o => JSON.parse(JSON.stringify(o));
-  const LIVE = window.PIKET_DATA ? clone(window.PIKET_DATA) : null;
+  let LIVE = window.PIKET_DATA ? clone(window.PIKET_DATA) : null;
   const TZ = 'Asia/Jakarta';
   const todayIso = () => new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
   const fmt = (iso, o) => new Intl.DateTimeFormat('id-ID', { timeZone: 'UTC', ...o }).format(new Date(iso + 'T00:00:00Z'));
@@ -76,7 +76,8 @@
     d.standby = d.standby || ''; d.unit = d.unit || ''; d.org = d.org || ''; d.title = d.title || 'Piket Siaga Nataru'; d.version = 2;
     return d;
   }
-  const stable = d => { if (!d) return ''; const c = clone(d); delete c.updated; return JSON.stringify(c); };
+  const canon = v => Array.isArray(v) ? v.map(canon) : v && typeof v === 'object' ? Object.keys(v).sort().reduce((o, k) => (o[k] = canon(v[k]), o), {}) : v;
+  const stable = d => { if (!d) return ''; const c = clone(d); delete c.updated; return JSON.stringify(canon(c)); };
   let draft;
   function loadDraft() {
     try { const d = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null'); if (d && Array.isArray(d.dates)) return normalize(d); } catch (e) { }
@@ -108,6 +109,7 @@
   function updateDirty() {
     const dirty = isDirty();
     $('dirtyBadge').hidden = !dirty;
+    $('quickPublish').classList.toggle('has-changes', dirty);
     const st = $('publishStatus');
     if (!dirty) { st.className = 'status-line clean'; st.textContent = localStorage.getItem(PUB_KEY) === stable(draft) && stable(draft) !== stable(LIVE) ? '✓ Draf ini sudah diterbitkan. Halaman publik akan berubah setelah GitHub Pages selesai memperbarui (±1 menit).' : '✓ Draf sama dengan data yang sedang tayang.'; return; }
     const d = diffCount();
@@ -556,37 +558,107 @@
     const guessRepo = m ? (location.pathname.split('/').filter(Boolean)[0] || `${m[1]}.github.io`) : '';
     $('ghOwner').value = gh.owner || (m ? m[1] : ''); $('ghRepo').value = gh.repo || guessRepo;
     $('ghBranch').value = gh.branch || 'main'; $('ghPath').value = gh.path || 'schedule.js';
-    $('ghToken').value = gh.token || ''; $('ghRemember').checked = !!gh.token;
+    $('ghToken').value = gh.token || sessionStorage.getItem('piketGhToken') || '';
+    if (gh.owner) $('ghRemember').checked = !!gh.token;
   })();
   const b64 = str => { const bytes = new TextEncoder().encode(str); let bin = ''; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(bin); };
+  function ghConf() {
+    return { owner: $('ghOwner').value.trim(), repo: $('ghRepo').value.trim(), branch: $('ghBranch').value.trim() || 'main', path: $('ghPath').value.trim().replace(/^\/+/, '') || 'schedule.js', token: $('ghToken').value.trim() };
+  }
+  function ghSaveConf(c) {
+    localStorage.setItem(GH_KEY, JSON.stringify({ ...c, token: $('ghRemember').checked ? c.token : '' }));
+    if ($('ghRemember').checked) sessionStorage.removeItem('piketGhToken'); else sessionStorage.setItem('piketGhToken', c.token);
+  }
+  const ghReady = () => { const c = ghConf(); return !!(c.owner && c.repo && c.token); };
+  function ghStatusLine(ok, text) {
+    const st = $('ghStatus');
+    if (ok === null) { st.className = 'status-line'; st.textContent = ''; }
+    else { st.className = 'status-line ' + (ok ? 'clean' : 'dirty'); st.textContent = text; }
+  }
+  function refreshGhStatus() {
+    const c = ghConf();
+    if (ghReady()) ghStatusLine(true, `✓ Terhubung ke ${c.owner}/${c.repo} (${c.branch}). Gunakan tombol “Simpan & terbitkan” di atas.`);
+    else ghStatusLine(false, '⚠ Belum terhubung. Isi token di bawah (sekali saja), lalu klik “Hubungkan & uji”.');
+    $('quickPublish').classList.toggle('has-changes', isDirty());
+  }
+  ['ghOwner', 'ghRepo', 'ghBranch', 'ghPath', 'ghToken'].forEach(id => $(id).addEventListener('input', refreshGhStatus));
+
+  const ghErrHelp = m => /401|403/.test(m) ? 'Token ditolak: mungkin salah salin, sudah kedaluwarsa, atau belum diberi izin Contents: Read and write untuk repositori ini.'
+    : /404/.test(m) ? 'Repositori/branch tidak ditemukan, atau token tidak diberi akses ke repositori ini.'
+    : /409|422/.test(m) ? 'File di GitHub baru saja berubah. Coba klik lagi.'
+    : /Failed to fetch|NetworkError/i.test(m) ? 'Tidak ada koneksi internet.' : '';
+  async function ghRequest(c, method, body) {
+    const api = `https://api.github.com/repos/${encodeURIComponent(c.owner)}/${encodeURIComponent(c.repo)}/contents/${c.path.split('/').map(encodeURIComponent).join('/')}`;
+    const headers = { Authorization: `Bearer ${c.token}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' };
+    if (method === 'GET') return fetch(`${api}?ref=${encodeURIComponent(c.branch)}&t=${Date.now()}`, { headers, cache: 'no-store' });
+    return fetch(api, { method, headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  }
+  async function ghPublish(say = () => { }) {
+    const c = ghConf();
+    if (!ghReady()) throw new Error('Isi owner, repositori, dan token terlebih dahulu.');
+    ghSaveConf(c);
+    say(`• Memeriksa ${c.owner}/${c.repo}@${c.branch}:${c.path} …`);
+    let sha;
+    const g = await ghRequest(c, 'GET');
+    if (g.status === 200) sha = (await g.json()).sha;
+    else if (g.status !== 404) throw new Error(`GitHub menjawab ${g.status}: ${(await g.json().catch(() => ({}))).message || ''}`);
+    say(sha ? '• File ditemukan, mengirim pembaruan…' : '• File belum ada, membuat baru…');
+    const p = await ghRequest(c, 'PUT', { message: `Perbarui jadwal piket (${todayIso()})`, content: b64(buildJs()), branch: c.branch, ...(sha ? { sha } : {}) });
+    const res = await p.json().catch(() => ({}));
+    if (!p.ok) throw new Error(`GitHub menjawab ${p.status}: ${res.message || ''}`);
+    localStorage.setItem(PUB_KEY, stable(draft)); updateDirty(); refreshGhStatus();
+    say(`✓ Berhasil. Commit ${String(res.commit && res.commit.sha || '').slice(0, 7)}. Situs diperbarui dalam ±1–3 menit.`);
+    return res;
+  }
+  const ghLog = () => { const log = $('ghLog'); log.hidden = false; log.textContent = ''; return m => { log.textContent += m + '\n'; log.scrollTop = log.scrollHeight; }; };
+
   $('ghPublish').addEventListener('click', async () => {
-    const owner = $('ghOwner').value.trim(), repo = $('ghRepo').value.trim(), branch = $('ghBranch').value.trim() || 'main', path = $('ghPath').value.trim().replace(/^\/+/, '') || 'schedule.js', token = $('ghToken').value.trim();
-    const log = $('ghLog'); log.hidden = false; log.textContent = '';
-    const say = m => { log.textContent += m + '\n'; log.scrollTop = log.scrollHeight; };
-    if (!owner || !repo || !token) { say('✗ Isi owner, repositori, dan token terlebih dahulu.'); return; }
-    localStorage.setItem(GH_KEY, JSON.stringify({ owner, repo, branch, path, token: $('ghRemember').checked ? token : '' }));
-    const btn = $('ghPublish'); btn.disabled = true;
-    const api = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${path.split('/').map(encodeURIComponent).join('/')}`;
-    const headers = { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' };
+    const say = ghLog(), btn = $('ghPublish'); btn.disabled = true;
+    try { await ghPublish(say); toast('Jadwal berhasil diterbitkan ke GitHub.'); }
+    catch (err) { say('✗ ' + (err.message || err)); const h = ghErrHelp(String(err.message || err)); if (h) say('  ' + h); }
+    finally { btn.disabled = false; }
+  });
+  $('ghTest').addEventListener('click', async () => {
+    const say = ghLog(), c = ghConf(), btn = $('ghTest');
+    if (!ghReady()) { say('✗ Isi owner, repositori, dan token terlebih dahulu.'); return; }
+    btn.disabled = true;
     try {
-      say(`• Memeriksa ${owner}/${repo}@${branch}:${path} …`);
-      let sha;
-      const g = await fetch(`${api}?ref=${encodeURIComponent(branch)}`, { headers });
-      if (g.status === 200) sha = (await g.json()).sha;
-      else if (g.status !== 404) throw new Error(`GitHub menjawab ${g.status}: ${(await g.json().catch(() => ({}))).message || ''}`);
-      say(sha ? '• File ditemukan, menyiapkan pembaruan…' : '• File belum ada, akan dibuat baru…');
-      const p = await fetch(api, { method: 'PUT', headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify({ message: `Perbarui jadwal piket (${todayIso()})`, content: b64(buildJs()), branch, ...(sha ? { sha } : {}) }) });
-      const res = await p.json().catch(() => ({}));
-      if (!p.ok) throw new Error(`GitHub menjawab ${p.status}: ${res.message || ''}`);
-      say(`✓ Berhasil. Commit ${String(res.commit && res.commit.sha || '').slice(0, 7)}.`);
-      say('  GitHub Pages biasanya memperbarui situs dalam ±1 menit.');
-      localStorage.setItem(PUB_KEY, stable(draft)); updateDirty();
-      toast('Jadwal berhasil diterbitkan ke GitHub.');
-    } catch (err) {
-      say('✗ ' + (err.message || err));
-      if (/401|403/.test(err.message)) say('  Periksa token: masih berlaku, dan punya izin Contents: Read and write untuk repositori ini.');
-      if (/404/.test(err.message)) say('  Periksa nama owner/repositori/branch.');
-    } finally { btn.disabled = false; }
+      say(`• Menguji akses ke ${c.owner}/${c.repo} …`);
+      const r = await fetch(`https://api.github.com/repos/${encodeURIComponent(c.owner)}/${encodeURIComponent(c.repo)}`, { headers: { Authorization: `Bearer ${c.token}`, Accept: 'application/vnd.github+json' }, cache: 'no-store' });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(`GitHub menjawab ${r.status}: ${j.message || ''}`);
+      if (j.permissions && !j.permissions.push) throw new Error('403: token hanya bisa membaca, belum bisa menulis.');
+      ghSaveConf(c); refreshGhStatus();
+      say('✓ Terhubung. Mulai sekarang cukup klik “Simpan & terbitkan” di bagian atas.');
+      toast('Terhubung ke GitHub.');
+    } catch (err) { say('✗ ' + (err.message || err)); const h = ghErrHelp(String(err.message || err)); if (h) say('  ' + h); }
+    finally { btn.disabled = false; }
+  });
+  $('ghForget').addEventListener('click', () => {
+    if (!confirm('Hapus token GitHub dari perangkat ini?')) return;
+    $('ghToken').value = ''; sessionStorage.removeItem('piketGhToken'); ghSaveConf(ghConf()); refreshGhStatus(); toast('Token dihapus dari perangkat ini.');
+  });
+
+  // Tombol cepat di header
+  $('quickPublish').addEventListener('click', async () => {
+    if (!ghReady()) {
+      showTab('publish');
+      const card = $('ghCard'); card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      card.classList.remove('flash'); void card.offsetWidth; card.classList.add('flash');
+      toast('Perubahan sudah tersimpan di perangkat ini. Hubungkan ke GitHub sekali dulu agar bisa langsung terbit.');
+      return;
+    }
+    if (!isDirty()) { toast('Tidak ada perubahan baru. Data di GitHub sudah sama.'); return; }
+    const d = diffCount();
+    const what = d.period ? 'perubahan periode/struktur jadwal' : `${d.cells} perubahan sel`;
+    if (!confirm(`Terbitkan ${what} ke situs sekarang?`)) return;
+    const btn = $('quickPublish'), label = btn.textContent; btn.disabled = true; btn.textContent = 'Menerbitkan…';
+    try { await ghPublish(); toast('✓ Tersimpan & terbit. Situs berubah dalam ±1–3 menit.'); }
+    catch (err) {
+      const m = String(err.message || err), h = ghErrHelp(m);
+      toast('Gagal menerbitkan. ' + (h || m));
+      showTab('publish'); const say = ghLog(); say('✗ ' + m); if (h) say('  ' + h);
+    } finally { btn.disabled = false; btn.textContent = label; }
   });
 
   /* =================== Start =================== */
@@ -597,6 +669,30 @@
     showTab(sessionStorage.getItem('piketTab') || 'info');
     updateDirty();
     $('saveText').textContent = localStorage.getItem(DRAFT_KEY) ? 'Draf dimuat dari perangkat ini' : 'Memakai data yang sedang tayang';
+    refreshGhStatus();
+    syncFromGitHub();
+  }
+  /* Ambil schedule.js terbaru langsung dari GitHub (tanpa cache), agar perangkat lain tidak menimpa data yang lebih baru. */
+  async function syncFromGitHub() {
+    if (!ghReady()) return;
+    try {
+      const r = await ghRequest(ghConf(), 'GET'); if (!r.ok) return;
+      const j = await r.json();
+      const bin = atob(String(j.content || '').replace(/\s/g, '')), bytes = Uint8Array.from(bin, ch => ch.charCodeAt(0));
+      const txt = new TextDecoder().decode(bytes), remote = JSON.parse(txt.slice(txt.indexOf('{'), txt.lastIndexOf('}') + 1));
+      if (LIVE && stable(remote) === stable(LIVE)) return;
+      LIVE = remote;
+      const local = localStorage.getItem(DRAFT_KEY);
+      if (!local || stable(normalize(clone(remote))) === stable(draft)) {
+        draft = normalize(clone(remote)); localStorage.removeItem(DRAFT_KEY);
+        renderInfo(); showTab(sessionStorage.getItem('piketTab') || 'info'); updateDirty(); refreshGhStatus();
+        $('saveText').textContent = 'Data terbaru dari GitHub';
+        toast('Data terbaru dimuat dari GitHub.');
+      } else {
+        updateDirty(); refreshGhStatus();
+        toast('Perhatian: data di GitHub sudah diperbarui sejak draf di perangkat ini dibuat. Periksa dulu, atau “Buang draf” di tab Terbitkan untuk memakai data terbaru.');
+      }
+    } catch (e) { /* abaikan: tetap pakai data lokal */ }
   }
   $('logoutBtn').addEventListener('click', () => { sessionStorage.removeItem('piketAdmin'); location.reload(); });
   window.addEventListener('storage', e => { if (e.key === DRAFT_KEY && e.newValue && draft) { try { draft = normalize(JSON.parse(e.newValue)); renderInfo(); renderEditor(); } catch (_) { } } });
