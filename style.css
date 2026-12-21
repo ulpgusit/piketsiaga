@@ -10,31 +10,3 @@
 .table-filter-link{padding:0;border:0;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer;border-bottom:1px dashed transparent}.table-filter-link:hover,.table-filter-link:focus-visible{color:#38745a;border-bottom-color:#76a287;outline:0}.date-cell .table-filter-link,.person-cell .table-filter-link{font-weight:inherit}.area-cell .table-filter-link{font-weight:inherit}.filter-panel{grid-template-columns:1fr 1fr 1.25fr 1.25fr 1fr auto}.filter-field.area-filter{grid-column:auto}.clear-btn{grid-column:auto}@media(max-width:800px){.filter-panel{grid-template-columns:1fr 1fr}.filter-field.name-filter,.filter-field.area-filter{grid-column:span 1}.clear-btn{grid-column:span 2}}@media(max-width:560px){.filter-field.name-filter,.filter-field.area-filter{grid-column:span 2}}
 
 .schedule-day{width:100%}.schedule-day>summary{display:flex;align-items:center;gap:12px;min-height:53px;padding:12px 17px;list-style:none;cursor:pointer;color:#173b43}.schedule-day>summary::-webkit-details-marker{display:none}.schedule-day>summary:hover{background:#f8faf6}.schedule-day-date{font-weight:700;font-size:12px}.schedule-day-count{margin-left:auto;color:#84938d;font-size:10px}.schedule-day-chevron{width:24px;height:24px;display:grid;place-items:center;border-radius:50%;background:#eef2ec;color:#567266;font-size:15px;transition:transform .2s}.schedule-day[open]>summary{border-bottom:1px solid #edf0eb}.schedule-day[open]>summary .schedule-day-chevron{transform:rotate(180deg)}.day-entries{width:100%;border-collapse:collapse}.day-entries td{padding:12px 17px;border-bottom:1px solid #edf0eb;font-size:11px}.day-entries tr:last-child td{border-bottom:0}.day-entries .date-cell{width:18%}.day-entries td:nth-child(2){width:14%}.day-entries .area-cell{width:35%}.day-entries .person-cell{width:33%}@media(max-width:560px){.schedule-day>summary{min-height:48px;padding:11px 12px}.day-entries td{padding:11px 12px}}
-
-@media(max-width:600px){
-  .carousel{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:stretch}
-  .shift-card.current{grid-column:1/-1;order:0;width:100%;height:560px;padding:21px}
-  .shift-card.previous{order:1}.shift-card.next{order:2}
-  .shift-card.neighbor{width:100%;height:190px;min-width:0;padding:13px 12px;opacity:.94}
-  .neighbor .shift-status{font-size:8px;letter-spacing:.08em}
-  .neighbor-info{left:12px;right:10px;bottom:14px;max-width:100%;z-index:3}
-  .neighbor-info small{font-size:10px;line-height:1.25;display:block;max-width:100%}
-  .neighbor-info h3{font-size:21px;margin:7px 0}
-  .neighbor-info p{font-size:11px;line-height:1.35;max-width:100%;margin:0}
-  .card-tech{height:78%;width:52%;right:-2px;opacity:.25}
-  .neighbor:after{inset:0;background:linear-gradient(0deg,#e8ece6 5%,#e8ece6c9 47%,transparent 100%)}
-  .current-info{max-width:68%;margin-top:20px}
-  .current-date{font-size:11px;line-height:1.35}
-  .current-info h3{font-size:39px}
-  .time-pill{font-size:11px}
-  .crew-count{font-size:10px}
-  .crew-list{max-width:100%;margin-top:14px;gap:5px}
-  .crew-row{grid-template-columns:minmax(106px,128px) minmax(0,1fr);gap:8px;font-size:10px;line-height:1.3}
-  .crew-row b{font-size:8px;line-height:1.3;letter-spacing:.04em}
-  .main-tech{top:61px;right:0;width:36%;height:160px;opacity:.28}
-  .schedule-day>summary{min-height:54px;padding:13px 14px}
-  .schedule-day-date{font-size:14px}.schedule-day-count{font-size:12px}
-  .day-entries td{padding:13px 12px;font-size:12px}
-  .shift-badge{font-size:10px}
-  .filter-field>span{font-size:10px}.filter-field input,.filter-field select{font-size:12px}
-}
