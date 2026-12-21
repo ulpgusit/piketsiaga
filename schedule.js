@@ -1048,7 +1048,7 @@ window.PIKET_DATA = {
    "unit": "KJ Idano Gawo"
   },
   "Friaman Gea": {
-   "phone": "6281370806420",
+   "phone": "6282166487248",
    "unit": "Koordinator"
   },
   "Herdiyanto Gea": {
