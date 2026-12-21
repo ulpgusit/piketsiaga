@@ -1,1 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="18" fill="#102e37"/><path d="M34 8 17 35h12l-2 21 20-31H35l-1-17Z" fill="#f5c84c"/><path d="M11 47h11M42 15h11" stroke="#a8d6a7" stroke-width="3" stroke-linecap="round"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b5662"/><stop offset="1" stop-color="#0b2a33"/></linearGradient>
+    <linearGradient id="t" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6fdc9c"/><stop offset="1" stop-color="#1d8556"/></linearGradient>
+  </defs>
+  <path d="M32 2 58 10.4v19.8c0 16.6-11 27.2-26 32C17 57.4 6 46.8 6 30.2V10.4Z" fill="url(#s)" stroke="#f4c84b" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M32 21 20 35h6l-9 10h7l-9.6 9h35.2L40 45h7l-9-10h6Z" fill="url(#t)"/>
+  <circle cx="35.5" cy="40" r="2.4" fill="#e5483f"/>
+  <circle cx="26" cy="49" r="2.4" fill="#f4c84b"/>
+  <path d="M36.5 2.6 24 17h7l-4 10.2L40.4 12h-7.2l3.3-9.4Z" fill="#ffd23f" stroke="#7a4f00" stroke-width="1.1" stroke-linejoin="round"/>
+</svg>

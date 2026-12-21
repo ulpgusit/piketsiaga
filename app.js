@@ -1,145 +1,521 @@
+/* Piket Siaga Nataru · halaman publik */
 (() => {
-  const data = window.PIKET_DATA;
-  const shifts = [
-    {name:'Pagi', start:8, end:16, display:'08.00–16.00'},
-    {name:'Sore', start:16, end:22, display:'16.00–22.00'},
-    {name:'Malam', start:22, end:8, display:'22.00–08.00'}
-  ];
-  const techs = ['assets/teknisi-ceria.png','assets/teknisi-siaga.png','assets/teknisi-ramah.png','assets/teknisi-siap.png','assets/teknisi-bangga.png','assets/teknisi-tegas.png','assets/teknisi-ramah2.png'];
-  const zone = 'Asia/Jakarta';
+  'use strict';
+  const TZ = 'Asia/Jakarta';
+  const DAY = 864e5;
   const $ = id => document.getElementById(id);
-  const dateISO = (date) => new Intl.DateTimeFormat('en-CA',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit'}).format(date);
-  const fmtDate = iso => new Intl.DateTimeFormat('id-ID',{timeZone:zone,weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(new Date(`${iso}T12:00:00+07:00`));
-  const parseLocal = iso => new Date(`${iso}T08:00:00+07:00`);
-  const fmtShort = iso => new Intl.DateTimeFormat('id-ID',{timeZone:zone,day:'numeric',month:'short'}).format(parseLocal(iso));
-  const addDays = (iso, n) => { const d=parseLocal(iso); d.setUTCDate(d.getUTCDate()+n); return dateISO(d); };
-  const dateStart = new Date(`${data.start}T00:00:00+07:00`);
-  const dateEnd = new Date(`${data.end}T23:59:59+07:00`);
-  const now = new Date();
-  const today = dateISO(now);
-  let viewedIndex = null;
-  let toastTimer;
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const params = new URLSearchParams(location.search);
+
+  /* ---------- Data ---------- */
+  let data = window.PIKET_DATA;
+  if (params.has('pratinjau')) {
+    try {
+      const draft = JSON.parse(localStorage.getItem('piketDraft') || 'null');
+      if (draft && Array.isArray(draft.dates) && draft.dates.length) { data = draft; $('previewBanner').hidden = false; }
+    } catch (e) { /* abaikan */ }
+  }
+  if (!data || !Array.isArray(data.dates) || !data.dates.length) {
+    document.querySelector('main').innerHTML = '<div class="content" style="padding:80px 0"><h2>Data jadwal belum tersedia.</h2><p>Buka halaman admin untuk mengisi jadwal.</p></div>';
+    return;
+  }
+
+  // Waktu uji: ?waktu=2026-12-25T10:00 (untuk pengecekan tampilan)
+  let offset = 0;
+  if (params.get('waktu')) { const t = new Date(params.get('waktu') + (params.get('waktu').length <= 16 ? ':00+07:00' : '')); if (!isNaN(t)) offset = t - Date.now(); }
+  const now = () => new Date(Date.now() + offset);
+
+  const at = (iso, hhmm) => new Date(`${iso}T${hhmm || '00:00'}:00+07:00`);
+  const isoOf = d => new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+  const fmtD = (iso, o) => new Intl.DateTimeFormat('id-ID', { timeZone: TZ, ...o }).format(at(iso, '12:00'));
+  const fmtLong = iso => fmtD(iso, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  const fmtMid = iso => fmtD(iso, { weekday: 'long', day: 'numeric', month: 'long' });
+  const fmtShort = iso => fmtD(iso, { weekday: 'short', day: 'numeric', month: 'short' });
+  const fmtClock = d => new Intl.DateTimeFormat('id-ID', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(d).replace(':', '.');
+  const hm = s => String(s).replace(':', '.');
+  const dur = ms => {
+    const m = Math.max(0, Math.round(ms / 6e4)), d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60), mm = m % 60;
+    return d ? `${d} hari ${h} jam` : h ? `${h} jam ${mm} menit` : `${mm} menit`;
+  };
+
+  const dates = data.dates;
+  const shifts = data.shifts.map((s, i) => ({ ...s, index: i, key: s.name.toLowerCase(), display: `${hm(s.start)}–${hm(s.end)}` }));
+  const areas = data.areas || [];
+  const unit = data.unit || 'ULP Gunungsitoli';
+  const techs = ['teknisi-ceria', 'teknisi-siaga', 'teknisi-ramah', 'teknisi-siap', 'teknisi-bangga', 'teknisi-tegas', 'teknisi-ramah2'].map(n => `assets/${n}.png`);
+
   const slots = [];
-  for(let d=data.start; d<=data.end; d=addDays(d,1)) shifts.forEach((shift,index)=>slots.push({date:d,shift,index}));
-  const nowJakarta = new Date(new Intl.DateTimeFormat('en-US',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',hourCycle:'h23'}).format(now));
-  const h = Number(new Intl.DateTimeFormat('en-US',{timeZone:zone,hour:'2-digit',hourCycle:'h23'}).format(now));
-  const activeIndex = slots.findIndex(x => x.date===today && ((x.index===0&&h>=8&&h<16)||(x.index===1&&h>=16&&h<22)||(x.index===2&&(h>=22||h<8))));
-  const defaultIndex = activeIndex >= 0 ? activeIndex : slots.findIndex(x=>x.date>=today);
-  const baseIndex = defaultIndex >= 0 ? defaultIndex : slots.length-1;
-  const minViewIndex = Math.max(0,baseIndex-1);
-  const maxViewIndex = Math.min(slots.length-1,baseIndex+1);
-  viewedIndex = baseIndex;
+  dates.forEach((date, di) => shifts.forEach(sh => {
+    const start = at(date, sh.start); let end = at(date, sh.end);
+    if (end <= start) end = new Date(end.getTime() + DAY);
+    slots.push({ date, di, shift: sh, start, end, idx: slots.length });
+  }));
+  const slotOf = (di, si) => slots[di * shifts.length + si];
+  const periodStart = slots[0].start, periodEnd = slots[slots.length - 1].end;
+
+  const nameAt = (area, shiftName, di) => ((area.shifts && area.shifts[shiftName]) || [])[di] || '';
   const entries = [];
-  for(const day of data.schedules) for(const area of day.areas) for(const shift of shifts){
-    const name=area.shifts[shift.name];
-    if(name) entries.push({date:day.date,shift:shift.name,area:area.name,name});
+  areas.forEach(area => shifts.forEach(sh => dates.forEach((date, di) => {
+    const name = String(nameAt(area, sh.name, di)).trim();
+    if (name) entries.push({ date, di, shift: sh, area: area.name, name, slot: slotOf(di, sh.index) });
+  })));
+  entries.sort((a, b) => a.slot.idx - b.slot.idx);
+  const crewOf = slot => areas.map(a => ({ area: a.name, name: String(nameAt(a, slot.shift.name, slot.di)).trim() }));
+  const coordsOf = di => (data.coordinators || []).filter(c => !c.days || c.days[di]);
+
+  /* ---------- Kontak petugas (WhatsApp) ---------- */
+  const norm = s => String(s).toLocaleLowerCase('id-ID').replace(/\s+/g, ' ').trim();
+  const contacts = data.contacts || {};
+  const contactIdx = new Map(Object.keys(contacts).map(k => [norm(k), k]));
+  const contactOf = name => { const k = contactIdx.get(norm(name)); return k ? { name: k, ...contacts[k] } : null; };
+  const firstName = n => String(n).split(' ')[0];
+  function waUrl(name, slot, area) {
+    const c = contactOf(name); if (!c || !c.phone) return '';
+    let msg = `Halo ${firstName(name)}, saya menghubungi terkait Piket Siaga Nataru ${unit}`;
+    if (slot) msg += ` – shift ${slot.shift.name} ${fmtMid(slot.date)} (${slot.shift.display} WIB)${area ? ', ' + area : ''}`;
+    return `https://wa.me/${c.phone}?text=${encodeURIComponent(msg + '.')}`;
+  }
+  const waBtn = (name, slot, area, cls) => {
+    const url = name && waUrl(name, slot, area);
+    return url ? `<a class="wa-btn ${cls || ''}" href="${esc(url)}" target="_blank" rel="noopener" title="WhatsApp ${esc(name)}" aria-label="Hubungi ${esc(name)} lewat WhatsApp"><svg><use href="#i-wa"/></svg></a>` : '';
+  };
+  const telOf = name => { const c = contactOf(name); return c && c.phone ? `+${c.phone}` : ''; };
+
+  const festive = iso => ({ '12-24': 'Malam Natal', '12-25': 'Natal', '12-31': 'Malam Tahun Baru', '01-01': 'Tahun Baru' }[iso.slice(5)] || '');
+  const xYear = Number((dates.find(d => d.slice(5, 7) === '12') || data.start).slice(0, 4));
+
+  /* ---------- Static text ---------- */
+  const period = `${fmtD(dates[0], { day: 'numeric', month: 'long', year: 'numeric' })} – ${fmtD(dates[dates.length - 1], { day: 'numeric', month: 'long', year: 'numeric' })}`;
+  $('periodText').textContent = period;
+  $('footerPeriod').textContent = period;
+  $('heroUnit').textContent = unit;
+  $('brandUnit').textContent = `${unit}${/UP3/i.test(data.org || '') ? ' · ' + (data.org.match(/UP3\s+\w+/i) || [''])[0] : ''}`;
+  $('footerOrg').textContent = `Pelayanan Teknik · ${unit}`;
+  $('heroEyebrow').textContent = `SIAGA NATAL ${xYear} & TAHUN BARU ${xYear + 1}`;
+  $('tickerGreeting').textContent = `SELAMAT NATAL ${xYear} & TAHUN BARU ${xYear + 1}`;
+  $('artYear').textContent = `NATARU ${xYear}/${xYear + 1}`;
+  $('closingTitle').textContent = `Selamat Natal ${xYear} & Tahun Baru ${xYear + 1}.`;
+  if (data.updated) $('footerUpdated').textContent = `Data diperbarui ${fmtD(data.updated, { day: 'numeric', month: 'short', year: 'numeric' })}`;
+  const people = new Set(entries.map(e => e.name));
+  $('stats').innerHTML = [[dates.length, 'hari'], [areas.length, 'area'], [people.size, 'petugas'], [entries.length, 'giliran']]
+    .map(([n, l]) => `<div class="stat"><b>${n}</b><span>${l}</span></div>`).join('');
+
+  /* ---------- Toast & clipboard ---------- */
+  let toastTimer;
+  function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2800); }
+  async function copyText(text, okMsg) {
+    try { await navigator.clipboard.writeText(text); }
+    catch (e) { const ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.append(ta); ta.select(); try { document.execCommand('copy'); } catch (_) { } ta.remove(); }
+    toast(okMsg || 'Teks disalin.');
   }
 
-  function getSlot(index){ return slots[Math.max(0,Math.min(slots.length-1,index))]; }
-  function lookup(date,shift){ return entries.filter(e=>e.date===date&&e.shift===shift); }
-  function setCrew(container, rows){
-    container.replaceChildren();
-    if(!rows.length){const p=document.createElement('div');p.className='crew-row';p.textContent='Belum ada data petugas yang tervalidasi untuk giliran ini.';container.append(p);return;}
-    for(const row of rows){const el=document.createElement('div');el.className='crew-row';const area=document.createElement('b');area.textContent=row.area;const name=document.createElement('span');name.textContent=row.name;el.append(area,name);container.append(el);}
+  /* ---------- Waktu sekarang & slot aktif ---------- */
+  const findActive = n => slots.findIndex(s => n >= s.start && n < s.end);
+  function baseSlotIndex(n) {
+    const a = findActive(n); if (a >= 0) return a;
+    if (n < periodStart) return 0;
+    if (n >= periodEnd) return slots.length - 1;
+    const up = slots.findIndex(s => s.start > n); return up >= 0 ? up : slots.length - 1;
   }
-  function summary(date, shift){const rows=lookup(date,shift);return rows.length?`${rows.length} area · ${rows.slice(0,2).map(r=>r.name.split(' ')[0]).join(' & ')}`:'Data giliran belum tersedia';}
-  function isLive(slot){return activeIndex>=0&&slots[activeIndex]===slot;}
-  function renderNeighbor(prefix,slot,artIndex){
-    const card=$(prefix+'Card');
-    const shareButton=$('share'+prefix[0].toUpperCase()+prefix.slice(1));
-    card.classList.toggle('is-empty',!slot);
-    card.setAttribute('aria-disabled',String(!slot));
-    shareButton.disabled=!slot;
-    if(!slot){$(prefix+'Date').textContent='—';$(prefix+'Shift').textContent='—';$(prefix+'Summary').textContent='Tidak ada giliran lain';$(prefix+'Image').removeAttribute('src');return;}
-    $(prefix+'Date').textContent=fmtShort(slot.date)+' · '+slot.shift.display;
-    $(prefix+'Shift').textContent=slot.shift.name;
-    $(prefix+'Summary').textContent=summary(slot.date,slot.shift.name);
-    $(prefix+'Image').src=techs[artIndex%techs.length];
+  let activeIdx = findActive(now());
+  let viewed = baseSlotIndex(now());
+  const todayIso = () => isoOf(now());
+
+  /* ---------- Clock & countdown ---------- */
+  function countdownState(n) {
+    const xmas = at(`${xYear}-12-25`), xmasEnd = at(`${xYear}-12-26`), ny = at(`${xYear + 1}-01-01`), nyEnd = at(`${xYear + 1}-01-02`);
+    if (n < xmas) return { label: `Menuju Natal ${xYear}`, target: xmas };
+    if (n < xmasEnd) return { label: 'Hari ini', message: `Selamat Hari Natal ${xYear}!`, sub: 'Damai Natal untuk seluruh petugas yang bersiaga.' };
+    if (n < ny) return { label: `Menuju Tahun Baru ${xYear + 1}`, target: ny };
+    if (n < nyEnd) return { label: 'Hari ini', message: `Selamat Tahun Baru ${xYear + 1}!`, sub: 'Terima kasih telah menjaga terang di pergantian tahun.' };
+    if (n < periodEnd) return { label: 'Periode siaga berakhir dalam', target: periodEnd };
+    return { label: 'Periode siaga', message: 'Siaga Nataru telah selesai.', sub: 'Terima kasih atas dedikasi seluruh petugas.' };
   }
-  function renderCards(){
-    const current=getSlot(viewedIndex), previous=viewedIndex>0?getSlot(viewedIndex-1):null, next=viewedIndex<slots.length-1?getSlot(viewedIndex+1):null;
-    const live=isLive(current);
-    $('todayLabel').textContent = fmtDate(today);
-    $('currentStatus').textContent=live?'SEDANG BERLANGSUNG':(today<data.start?'MULAI 18 DESEMBER':(today>data.end?'PERIODE BERAKHIR':'PILIHAN SHIFT'));
-    $('currentDate').textContent=fmtDate(current.date).toUpperCase();
-    $('currentShift').textContent=current.shift.name;
-    $('currentTime').textContent=current.shift.display+' WIB';
-    const rows=lookup(current.date,current.shift.name);
-    $('crewCount').textContent=rows.length?`${rows.length} area pelayanan berjaga`:'Belum ada transkripsi tervalidasi untuk tanggal ini';
-    setCrew($('currentCrew'),rows);
-    $('currentImage').src=techs[(current.index+Math.floor(viewedIndex/3))%techs.length];
-    renderNeighbor('previous',previous,viewedIndex+1);
-    renderNeighbor('next',next,viewedIndex+2);
-    $('carouselCounter').textContent=`${viewedIndex+1} / ${slots.length}`;
-    $('periodNotice').hidden=today>=data.start&&today<=data.end;
-    if(today<data.start) $('periodNotice').textContent=`Jadwal dimulai ${fmtDate(data.start)}. Kartu menampilkan giliran pertama yang akan datang.`;
-    else $('periodNotice').textContent='Periode jadwal ini telah berakhir. Pilih tanggal atau rentang sebelumnya di bagian jadwal lengkap.';
-  }
-  function buildStrip(){
-    $('shiftStrip').replaceChildren();
-    shifts.forEach((s,i)=>{const chip=document.createElement('div');chip.className='shift-chip'+(activeIndex>=0&&slots[activeIndex].shift.name===s.name?' active':'');chip.innerHTML=`${s.name}<b>${s.display}</b>`;$('shiftStrip').append(chip);});
-  }
-  function renderTable(){
-    const from=$('dateFrom').value, to=$('dateTo').value, name=$('nameFilter').value.trim().toLocaleLowerCase('id-ID'), areaFilter=$('areaFilter').value.trim().toLocaleLowerCase('id-ID'), shift=$('shiftFilter').value;
-    const rows=entries.filter(e=>(!from||e.date>=from)&&(!to||e.date<=to)&&(!name||e.name.toLocaleLowerCase('id-ID').includes(name))&&(!areaFilter||e.area.toLocaleLowerCase('id-ID').includes(areaFilter))&&(shift==='all'||e.shift===shift)).sort((a,b)=>a.date.localeCompare(b.date)||shifts.findIndex(s=>s.name===a.shift)-shifts.findIndex(s=>s.name===b.shift)||a.area.localeCompare(b.area));
-    const body=$('scheduleRows');body.replaceChildren();
-    const byDate=new Map();for(const row of rows){if(!byDate.has(row.date))byDate.set(row.date,[]);byDate.get(row.date).push(row);}
-    for(const [date,dayRows] of byDate){
-      const groupTr=document.createElement('tr'),groupTd=document.createElement('td');groupTd.colSpan=4;const details=document.createElement('details');details.className='schedule-day';
-      const summary=document.createElement('summary'),dateLabel=document.createElement('span'),count=document.createElement('span'),chevron=document.createElement('span');
-      dateLabel.className='schedule-day-date';dateLabel.textContent=fmtShort(date)+(date.startsWith('2027')?' 2027':' 2026');count.className='schedule-day-count';count.textContent=`${dayRows.length} jadwal`;chevron.className='schedule-day-chevron';chevron.textContent='⌄';summary.append(dateLabel,count,chevron);details.append(summary);
-      const inner=document.createElement('table');inner.className='day-entries';const innerBody=document.createElement('tbody');
-      for(const row of dayRows){const tr=document.createElement('tr');const dateCell=document.createElement('td');dateCell.className='date-cell';const dateButton=document.createElement('button');dateButton.className='table-filter-link';dateButton.dataset.filter='date';dateButton.dataset.value=row.date;dateButton.textContent=fmtShort(row.date)+(row.date.startsWith('2027')?' 2027':' 2026');dateCell.append(dateButton);const shiftCell=document.createElement('td'),badge=document.createElement('span');badge.className='shift-badge '+row.shift.toLowerCase();badge.textContent=row.shift;shiftCell.append(badge);const areaCell=document.createElement('td');areaCell.className='area-cell';const areaButton=document.createElement('button');areaButton.className='table-filter-link';areaButton.dataset.filter='area';areaButton.dataset.value=row.area;areaButton.textContent=row.area;areaCell.append(areaButton);const personCell=document.createElement('td');personCell.className='person-cell';const nameButton=document.createElement('button');nameButton.className='table-filter-link';nameButton.dataset.filter='name';nameButton.dataset.value=row.name;nameButton.textContent=row.name;personCell.append(nameButton);tr.append(dateCell,shiftCell,areaCell,personCell);innerBody.append(tr);}
-      inner.append(innerBody);details.append(inner);groupTd.append(details);groupTr.append(groupTd);body.append(groupTr);
+  let cdMode = '';
+  function renderCountdown(n) {
+    const st = countdownState(n);
+    $('cdLabel').textContent = st.label;
+    const body = $('cdBody');
+    if (st.message) {
+      if (cdMode !== st.message) { body.innerHTML = `<div class="cd-message">${esc(st.message)}<small>${esc(st.sub)}</small></div>`; cdMode = st.message; }
+      return;
     }
-    $('resultText').textContent=`Menampilkan ${rows.length} dari ${entries.length} penugasan yang tervalidasi`;
-    $('scheduleTotal').textContent=entries.length;
+    const s = Math.max(0, Math.floor((st.target - n) / 1000));
+    const parts = [[Math.floor(s / 86400), 'hari'], [Math.floor(s % 86400 / 3600), 'jam'], [Math.floor(s % 3600 / 60), 'menit'], [s % 60, 'detik']];
+    if (cdMode !== 'units') { body.innerHTML = parts.map(() => '<div class="cd-unit"><b></b><small></small></div>').join(''); cdMode = 'units'; }
+    [...body.children].forEach((u, i) => { u.firstChild.textContent = String(parts[i][0]).padStart(2, '0'); u.lastChild.textContent = parts[i][1]; });
   }
-  function toast(message){const t=$('toast');t.textContent=message;t.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),2800);}
-  async function shareCard(slot,label,imageSrc){
-    if(!slot)return;
-    const width=1200,height=920,canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
-    const ctx=canvas.getContext('2d');
-    const bg=ctx.createLinearGradient(0,0,width,height);bg.addColorStop(0,'#173f43');bg.addColorStop(1,'#102e37');ctx.fillStyle=bg;ctx.fillRect(0,0,width,height);
-    ctx.fillStyle='#f4c84b';ctx.fillRect(0,0,14,height);
-    ctx.fillStyle='#b9d0bf';ctx.font='700 24px Arial';ctx.fillText(label,58,68);
-    ctx.fillStyle='#f5f6ee';ctx.font='700 50px Arial';ctx.fillText(fmtDate(slot.date),58,145);
-    ctx.fillStyle='#f4c84b';ctx.font='700 74px Arial';ctx.fillText(slot.shift.name,58,237);
-    ctx.fillStyle='#d8e3d9';ctx.font='500 27px Arial';ctx.fillText(slot.shift.display+' WIB',62,282);
-    const rows=lookup(slot.date,slot.shift.name);
-    ctx.fillStyle='#d5e1d8';ctx.font='700 19px Arial';ctx.fillText('AREA / TIM',62,344);ctx.fillText('PETUGAS',500,344);
-    ctx.strokeStyle='#ffffff2b';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(58,362);ctx.lineTo(1140,362);ctx.stroke();
-    ctx.font='600 22px Arial';
-    rows.forEach((row,i)=>{const y=402+i*42;ctx.fillStyle='#e1ebe1';ctx.fillText(row.area,62,y);ctx.fillStyle='#ffffff';ctx.fillText(row.name,500,y);ctx.strokeStyle='#ffffff17';ctx.beginPath();ctx.moveTo(58,y+15);ctx.lineTo(1140,y+15);ctx.stroke();});
-    try{const tech=new Image();tech.src=imageSrc;await tech.decode();ctx.globalAlpha=.18;ctx.drawImage(tech,870,24,280,300);ctx.globalAlpha=1;}catch{}
-    ctx.fillStyle='#a9beb2';ctx.font='700 17px Arial';ctx.fillText('PIKET SIAGA NATARU · ULP GUNUNGSITOLI',62,870);
-    const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
-    if(!blob){toast('PNG kartu tidak berhasil dibuat.');return;}
-    const filename=`piket-${label.toLocaleLowerCase('id-ID').replace(/[^a-z0-9]+/g,'-')}-${slot.date}.png`;
-    const file=new File([blob],filename,{type:'image/png'});
-    try{
-      if(navigator.share&&navigator.canShare?.({files:[file]}))await navigator.share({title:`${label} · Piket Siaga Nataru`,text:`${label} — ${slot.shift.name}, ${fmtDate(slot.date)} (${slot.shift.display} WIB)`,files:[file]});
-      else{const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);toast('Kartu PNG diunduh dan siap dibagikan.');}
-    }catch(e){if(e.name!=='AbortError')toast('Kartu PNG gagal dibagikan.');}
+
+  let lastMinute = -1;
+  function tick() {
+    const n = now();
+    $('clockText').innerHTML = `<span class="clock-date">${fmtD(isoOf(n), { weekday: 'short', day: 'numeric', month: 'short' })} · </span>${fmtClock(n)} WIB`;
+    renderCountdown(n);
+    const minute = Math.floor(n / 6e4);
+    if (minute !== lastMinute) {
+      lastMinute = minute;
+      const a = findActive(n);
+      if (a !== activeIdx) {
+        const followLive = viewed === activeIdx || activeIdx < 0;
+        activeIdx = a;
+        if (followLive) viewed = baseSlotIndex(n);
+        buildShiftStrip(); renderDateStrip(); renderBoard(); renderSearch();
+      }
+      renderCards();
+    }
   }
-  function exportPDF(){const rows=entries.filter(e=>(!$('dateFrom').value||e.date>=$('dateFrom').value)&&(!$('dateTo').value||e.date<=$('dateTo').value)&&(!$('nameFilter').value.trim()||e.name.toLocaleLowerCase('id-ID').includes($('nameFilter').value.trim().toLocaleLowerCase('id-ID')))&&(!$('areaFilter').value.trim()||e.area.toLocaleLowerCase('id-ID').includes($('areaFilter').value.trim().toLocaleLowerCase('id-ID')))&&($('shiftFilter').value==='all'||e.shift===$('shiftFilter').value));if(!rows.length){toast('Tidak ada penugasan tervalidasi pada pilihan ini.');return;}window.print();}
-  $('dateFrom').value=data.start;$('dateTo').value=data.end;
-  $('dateFrom').addEventListener('change',renderTable);$('dateTo').addEventListener('change',renderTable);$('nameFilter').addEventListener('input',renderTable);$('areaFilter').addEventListener('input',renderTable);$('shiftFilter').addEventListener('change',renderTable);
-  $('scheduleRows').addEventListener('click',e=>{const link=e.target.closest('.table-filter-link');if(!link)return;const value=link.dataset.value;if(link.dataset.filter==='date'){$('dateFrom').value=value;$('dateTo').value=value;$('nameFilter').value='';$('areaFilter').value='';$('shiftFilter').value='all';}else if(link.dataset.filter==='area'){$('dateFrom').value=data.start;$('dateTo').value=data.end;$('areaFilter').value=value;$('nameFilter').value='';$('shiftFilter').value='all';}else{$('dateFrom').value=data.start;$('dateTo').value=data.end;$('nameFilter').value=value;$('areaFilter').value='';$('shiftFilter').value='all';}renderTable();document.querySelector('.filter-panel').scrollIntoView({behavior:'smooth',block:'center'});});
-  $('clearFilters').addEventListener('click',()=>{$('dateFrom').value=data.start;$('dateTo').value=data.end;$('nameFilter').value='';$('areaFilter').value='';$('shiftFilter').value='all';renderTable();});
-  const moveView=delta=>{viewedIndex=Math.max(0,Math.min(slots.length-1,viewedIndex+delta));renderCards();};
-  let autoStopped=false;
-  $('prevBtn').addEventListener('click',()=>moveView(-1));$('nextBtn').addEventListener('click',()=>moveView(1));$('returnCurrent').addEventListener('click',()=>{viewedIndex=baseIndex;renderCards();autoStopped=true;clearInterval(autoTimer);});$('pdfBtn').addEventListener('click',exportPDF);
-  $('shareCurrent').addEventListener('click',()=>shareCard(getSlot(viewedIndex),isLive(getSlot(viewedIndex))?'PIKET SAAT INI':'GILIRAN TERPILIH',$('currentImage').src));
-  $('sharePrevious').addEventListener('click',e=>{e.stopPropagation();if(viewedIndex>0)shareCard(getSlot(viewedIndex-1),'GILIRAN SEBELUMNYA',$('previousImage').src);});
-  $('shareNext').addEventListener('click',e=>{e.stopPropagation();if(viewedIndex<slots.length-1)shareCard(getSlot(viewedIndex+1),'GILIRAN BERIKUTNYA',$('nextImage').src);});
-  [['previousCard',-1],['nextCard',1]].forEach(([id,delta])=>{const card=$(id);card.addEventListener('click',e=>{if(e.target.closest('.share-icon'))return;if(!card.classList.contains('is-empty'))moveView(delta);});card.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&!card.classList.contains('is-empty')){e.preventDefault();moveView(delta);}});});
-  let touchX=0;const carousel=$('carousel');carousel.addEventListener('touchstart',e=>touchX=e.changedTouches[0].screenX,{passive:true});carousel.addEventListener('touchend',e=>{const dx=e.changedTouches[0].screenX-touchX;if(Math.abs(dx)>55)moveView(dx<0?1:-1);},{passive:true});
-  const advanceView=()=>{viewedIndex=viewedIndex>=maxViewIndex?minViewIndex:viewedIndex+1;renderCards();};
-  let autoTimer=setInterval(advanceView,15000);carousel.addEventListener('mouseenter',()=>clearInterval(autoTimer));carousel.addEventListener('mouseleave',()=>{if(!autoStopped)autoTimer=setInterval(advanceView,15000);});
-  buildStrip();renderCards();renderTable();
+
+  /* ---------- Shift strip ---------- */
+  function buildShiftStrip() {
+    const activeShift = activeIdx >= 0 ? slots[activeIdx].shift.name : '';
+    $('shiftStrip').innerHTML = shifts.map(s => `<div class="shift-chip${s.name === activeShift ? ' active' : ''}"><span class="dot ${s.key}"></span>${esc(s.name)}<b>${s.display}</b></div>`).join('');
+  }
+
+  /* ---------- Kartu giliran ---------- */
+  const techFor = slot => techs[(slot.shift.index + slot.di * 2) % techs.length];
+  function summary(slot) {
+    const crew = crewOf(slot).filter(c => c.name);
+    if (!crew.length) return 'Petugas belum diisi';
+    const first = crew.slice(0, 2).map(c => c.name.split(' ')[0]).join(', ');
+    return `${crew.length} area · ${first}${crew.length > 2 ? ` +${crew.length - 2} lainnya` : ''}`;
+  }
+  function renderNeighbor(prefix, slot) {
+    const card = $(prefix + 'Card');
+    card.classList.toggle('is-empty', !slot);
+    card.setAttribute('aria-disabled', String(!slot));
+    if (!slot) { $(prefix + 'Date').textContent = '—'; $(prefix + 'Shift').textContent = '—'; $(prefix + 'Summary').textContent = 'Tidak ada giliran lain'; $(prefix + 'Image').removeAttribute('src'); return; }
+    $(prefix + 'Date').textContent = `${fmtShort(slot.date)} · ${slot.shift.display}`;
+    $(prefix + 'Shift').textContent = slot.shift.name;
+    $(prefix + 'Summary').textContent = summary(slot);
+    $(prefix + 'Image').src = techFor(slots[(slot.idx + 3) % slots.length]);
+  }
+  function renderCards() {
+    const n = now();
+    const slot = slots[viewed], prev = slots[viewed - 1], next = slots[viewed + 1];
+    const live = n >= slot.start && n < slot.end;
+    $('todayLabel').textContent = fmtLong(todayIso());
+    const wrap = $('currentStatusWrap');
+    wrap.classList.toggle('upcoming', !live && slot.start > n);
+    wrap.classList.toggle('past', !live && slot.end <= n);
+    $('currentStatus').textContent = live ? 'SEDANG BERLANGSUNG' : slot.start > n ? 'AKAN DATANG' : 'SUDAH SELESAI';
+    const tag = festive(slot.date);
+    $('currentDate').textContent = fmtLong(slot.date) + (tag ? ` · ${tag}` : '');
+    $('currentShift').textContent = slot.shift.name;
+    $('currentTime').textContent = `${slot.shift.display} WIB`;
+    const crew = crewOf(slot);
+    const filled = crew.filter(c => c.name).length;
+    $('crewCount').textContent = `${filled} dari ${crew.length} area berjaga`;
+    const prog = $('shiftProgress');
+    if (live) {
+      prog.hidden = false;
+      prog.querySelector('.progress-bar').hidden = false;
+      $('progressFill').style.width = `${Math.min(100, (n - slot.start) / (slot.end - slot.start) * 100).toFixed(1)}%`;
+      $('progressText').textContent = `Selesai pukul ${fmtClock(slot.end)} WIB · sisa ${dur(slot.end - n)}`;
+    } else if (slot.start > n) {
+      prog.hidden = false; prog.querySelector('.progress-bar').hidden = true;
+      $('progressText').textContent = `Dimulai dalam ${dur(slot.start - n)}`;
+    } else prog.hidden = true;
+
+    const list = $('currentCrew');
+    list.innerHTML = crew.length
+      ? crew.map(c => `<div class="crew-row${c.name ? '' : ' empty'}"><b>${esc(c.area)}</b><span>${esc(c.name || 'Belum diisi')}</span>${waBtn(c.name, slot, c.area)}</div>`).join('')
+      : '<div class="no-data">Belum ada area yang terdaftar.</div>';
+    $('currentImage').src = techFor(slot);
+    renderNeighbor('previous', prev);
+    renderNeighbor('next', next);
+    $('carouselCounter').textContent = `${viewed + 1} / ${slots.length}`;
+    $('cardCounter').textContent = `GILIRAN ${viewed + 1} DARI ${slots.length}`;
+    $('prevBtn').disabled = viewed <= 0;
+    $('nextBtn').disabled = viewed >= slots.length - 1;
+    $('returnCurrent').hidden = viewed === baseSlotIndex(n);
+
+    const notice = $('periodNotice');
+    if (n < periodStart) { notice.hidden = false; notice.textContent = `Periode siaga dimulai ${fmtLong(dates[0])} pukul ${hm(shifts[0].start)} WIB. Kartu menampilkan giliran pertama.`; }
+    else if (n >= periodEnd) { notice.hidden = false; notice.textContent = 'Periode siaga ini telah berakhir. Jadwal lengkap tetap bisa dilihat di bawah.'; }
+    else notice.hidden = true;
+
+    // Koordinator
+    $('dutyDate').textContent = fmtMid(slot.date);
+    const cs = coordsOf(slot.di);
+    $('dutyList').innerHTML = cs.length ? cs.map(c => `<div class="duty-item"><div><small>${esc(c.role || 'Koordinator')}</small><b>${esc(c.name)}</b></div>${waBtn(c.name, null, '', 'light')}</div>`).join('') : '<span class="muted">Belum ada koordinator yang diisi.</span>';
+    const sb = (data.standby || '').split(',').map(s => s.trim()).filter(Boolean);
+    $('standbyWrap').hidden = !sb.length;
+    $('standbyList').innerHTML = sb.map(s => `<span class="chip">${esc(s)}</span>`).join('');
+  }
+  const moveView = d => { const v = Math.max(0, Math.min(slots.length - 1, viewed + d)); if (v !== viewed) { viewed = v; renderCards(); } };
+
+  /* ---------- Teks WhatsApp ---------- */
+  const header = () => `*PIKET SIAGA NATARU*\n${unit}`;
+  function slotText(slot) {
+    const lines = [header(), '', `*${fmtLong(slot.date)}*`, `Shift *${slot.shift.name}* (${slot.shift.display} WIB)`, ''];
+    crewOf(slot).forEach(c => lines.push(`• ${c.area}: ${c.name || '-'}`));
+    const cs = coordsOf(slot.di); if (cs.length) { lines.push(''); cs.forEach(c => lines.push(`${c.role}: ${c.name}`)); }
+    if (data.standby) lines.push(`Standby: ${data.standby}`);
+    return lines.join('\n');
+  }
+  function dayText(di) {
+    const date = dates[di];
+    const lines = [header(), '', `*${fmtLong(date)}*${festive(date) ? ' – ' + festive(date) : ''}`];
+    shifts.forEach(sh => {
+      lines.push('', `*${sh.name}* (${sh.display} WIB)`);
+      areas.forEach(a => lines.push(`• ${a.name}: ${String(nameAt(a, sh.name, di)).trim() || '-'}`));
+    });
+    const cs = coordsOf(di); if (cs.length) { lines.push(''); cs.forEach(c => lines.push(`${c.role}: ${c.name}`)); }
+    if (data.standby) lines.push(`Standby: ${data.standby}`);
+    return lines.join('\n');
+  }
+
+  /* ---------- Kartu PNG untuk dibagikan ---------- */
+  const loadImg = src => new Promise(res => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src; });
+  async function drawCard(slot, withImages) {
+    const W = 1080, H = 1350, c = document.createElement('canvas'); c.width = W; c.height = H;
+    const x = c.getContext('2d');
+    const bg = x.createLinearGradient(0, 0, W * .4, H); bg.addColorStop(0, '#174450'); bg.addColorStop(1, '#0c2830');
+    x.fillStyle = bg; x.fillRect(0, 0, W, H);
+    x.fillStyle = '#ffffff10'; for (let i = 0; i < 70; i++) { x.beginPath(); x.arc((i * 137) % W, (i * 89) % 520, (i % 3) + 1.5, 0, 7); x.fill(); }
+    x.fillStyle = '#f4c84b'; x.fillRect(0, 0, W, 10);
+    const F = (w, s) => `${w} ${s}px Manrope, "DM Sans", Arial, sans-serif`;
+    if (withImages) {
+      const [logo, tech] = await Promise.all([loadImg('assets/logo.svg'), loadImg(techFor(slot))]);
+      if (tech) { x.globalAlpha = .22; const h = 560, w = h * tech.width / tech.height; x.drawImage(tech, W - w - 30, 40, w, h); x.globalAlpha = 1; }
+      if (logo) x.drawImage(logo, 64, 60, 88, 88);
+    }
+    x.fillStyle = '#ffffff'; x.font = F(800, 38); x.fillText('PIKET SIAGA NATARU', 170, 100);
+    x.fillStyle = '#b9d0bf'; x.font = F(600, 27); x.fillText(`Pelayanan Teknik · ${unit}`, 170, 140);
+    const n = now(), live = n >= slot.start && n < slot.end;
+    x.fillStyle = live ? '#71cf8c' : '#f4c84b'; x.font = F(800, 24); x.fillText(live ? '● SEDANG BERLANGSUNG' : '● JADWAL GILIRAN', 64, 230);
+    x.fillStyle = '#e6efe8'; x.font = F(700, 40); x.fillText(fmtLong(slot.date), 64, 292);
+    x.fillStyle = '#f4c84b'; x.font = F(800, 120); x.fillText(slot.shift.name, 58, 410);
+    x.fillStyle = '#d8e3d9'; x.font = F(700, 36); x.fillText(`${slot.shift.display} WIB`, 64, 468);
+    let y = 540; x.strokeStyle = '#ffffff30'; x.lineWidth = 2; x.beginPath(); x.moveTo(64, y); x.lineTo(W - 64, y); x.stroke();
+    const crew = crewOf(slot), rowH = Math.min(62, Math.floor(560 / Math.max(1, crew.length)));
+    crew.forEach((r, i) => {
+      const ry = y + 44 + i * rowH;
+      const fit = (text, w, size, maxW) => { let s = size; do { x.font = F(w, s); s -= 1; } while (x.measureText(text).width > maxW && s > 14); };
+      x.fillStyle = '#9fc3ab'; fit(r.area.toUpperCase(), 700, 23, 400); x.fillText(r.area.toUpperCase(), 64, ry);
+      x.fillStyle = '#ffffff'; fit(r.name || '—', 700, 32, W - 64 - 490); x.fillText(r.name || '—', 490, ry);
+      x.strokeStyle = '#ffffff14'; x.beginPath(); x.moveTo(64, ry + 20); x.lineTo(W - 64, ry + 20); x.stroke();
+    });
+    y = y + 44 + crew.length * rowH + 10;
+    const cs = coordsOf(slot.di);
+    x.font = F(600, 24); x.fillStyle = '#b9d0bf';
+    cs.slice(0, 3).forEach((cc, i) => x.fillText(`${cc.role}: ${cc.name}`, 64, y + i * 34));
+    x.fillStyle = '#f4c84b'; x.fillRect(0, H - 92, W, 92);
+    x.fillStyle = '#102e37'; x.font = F(800, 30); x.fillText(`✦ Selamat Natal ${xYear} & Tahun Baru ${xYear + 1} ✦`, 64, H - 34);
+    return new Promise((res, rej) => { try { c.toBlob(b => b ? res(b) : rej(new Error('blob')), 'image/png'); } catch (e) { rej(e); } });
+  }
+  async function shareSlot(slot) {
+    toast('Menyiapkan gambar…');
+    try { await document.fonts?.ready; } catch (e) { }
+    let blob;
+    try { blob = await drawCard(slot, true); } catch (e) { try { blob = await drawCard(slot, false); } catch (_) { toast('Gambar gagal dibuat.'); return; } }
+    const filename = `piket-${slot.date}-${slot.shift.key}.png`;
+    const file = new File([blob], filename, { type: 'image/png' });
+    try {
+      if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: 'Piket Siaga Nataru', text: `Piket ${slot.shift.name} · ${fmtLong(slot.date)}` }); return; }
+    } catch (e) { if (e.name === 'AbortError') return; }
+    const url = URL.createObjectURL(blob), a = document.createElement('a'); a.href = url; a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1500);
+    toast('Gambar kartu diunduh, siap dibagikan.');
+  }
+
+  /* ---------- Jadwal harian ---------- */
+  const clampDi = di => Math.max(0, Math.min(dates.length - 1, di));
+  function defaultDi() { const t = todayIso(); const i = dates.indexOf(t); return i >= 0 ? i : t < dates[0] ? 0 : dates.length - 1; }
+  let selDi = defaultDi();
+  function renderDateStrip() {
+    const t = todayIso();
+    $('dateStrip').innerHTML = dates.map((d, i) => {
+      const f = festive(d), isToday = d === t;
+      const cls = ['date-btn', i === selDi ? 'active' : '', isToday ? 'today' : '', f ? 'festive' : '', d < t ? 'past' : ''].join(' ');
+      const tagText = isToday ? 'Hari ini' : f;
+      return `<button type="button" role="tab" aria-selected="${i === selDi}" class="${cls}" data-di="${i}" title="${esc(fmtLong(d) + (f ? ' · ' + f : ''))}">${tagText ? `<span class="tag">${esc(tagText)}</span>` : ''}<span class="dw">${fmtD(d, { weekday: 'short' })}</span><span class="dd">${fmtD(d, { day: 'numeric' })}</span><span class="dm">${fmtD(d, { month: 'short' })}</span></button>`;
+    }).join('');
+    centerStrip();
+  }
+  function centerStrip(smooth) {
+    const strip = $('dateStrip'), btn = strip.querySelector('.active');
+    if (!btn) return;
+    strip.scrollTo({ left: btn.offsetLeft - strip.clientWidth / 2 + btn.offsetWidth / 2, behavior: smooth ? 'smooth' : 'auto' });
+  }
+  function renderBoard() {
+    const date = dates[selDi], n = now(), f = festive(date);
+    $('dayTitle').textContent = fmtLong(date);
+    const filled = areas.reduce((s, a) => s + shifts.filter(sh => String(nameAt(a, sh.name, selDi)).trim()).length, 0);
+    $('daySub').innerHTML = `${f ? `<span class="festive-note">✦ ${esc(f)}</span> · ` : ''}${areas.length} area · ${filled} giliran terisi${date === todayIso() ? ' · <b>hari ini</b>' : ''}`;
+    $('dayToday').hidden = selDi === defaultDi();
+    const liveSi = shifts.findIndex(sh => { const s = slotOf(selDi, sh.index); return n >= s.start && n < s.end; });
+    $('boardHead').innerHTML = `<tr><th>Area / tim</th>${shifts.map((sh, i) => `<th class="${i === liveSi ? 'now' : ''}"><span class="dot ${sh.key}"></span>${esc(sh.name)}${i === liveSi ? '<span class="now-badge">SEKARANG</span>' : ''}<span class="th-time">${sh.display} WIB</span></th>`).join('')}</tr>`;
+    $('boardBody').innerHTML = areas.map(a => `<tr><td class="area-cell">${esc(a.name)}</td>${shifts.map((sh, i) => {
+      const nm = String(nameAt(a, sh.name, selDi)).trim();
+      return `<td class="${i === liveSi ? 'now' : ''}" data-label="${esc(sh.name)}" data-shift="${sh.key}">${nm ? `<span class="name-wrap"><button type="button" class="name-btn" data-name="${esc(nm)}">${esc(nm)}</button>${waBtn(nm, slotOf(selDi, sh.index), a.name, 'light sm')}</span>` : '<span class="name-empty">—</span>'}</td>`;
+    }).join('')}</tr>`).join('') || `<tr><td colspan="${shifts.length + 1}">Belum ada area.</td></tr>`;
+    const cs = coordsOf(selDi);
+    const parts = cs.map(c => `<span>${esc(c.role)}: <b>${esc(c.name)}</b></span>`);
+    if (data.standby) parts.push(`<span>Standby: <b>${esc(data.standby)}</b></span>`);
+    $('dayFoot').innerHTML = parts.join('<span class="sep"></span>');
+    $('dayFoot').hidden = !parts.length;
+  }
+  function selectDay(di, smooth) { selDi = clampDi(di); renderDateStrip(); centerStrip(smooth); renderBoard(); }
+
+  /* ---------- Cetak ---------- */
+  function buildPrint(mode) {
+    const list = mode === 'day' ? [selDi] : dates.map((_, i) => i);
+    const days = list.map(di => {
+      const d = dates[di], f = festive(d), cs = coordsOf(di);
+      return `<section class="pa-day"><h2>${esc(fmtLong(d))}${f ? `<small>${esc(f)}</small>` : ''}</h2>
+      <table><thead><tr><th>Area / tim</th>${shifts.map(s => `<th>${esc(s.name)} (${s.display})</th>`).join('')}</tr></thead>
+      <tbody>${areas.map(a => `<tr><td>${esc(a.name)}</td>${shifts.map(s => `<td>${esc(String(nameAt(a, s.name, di)).trim() || '—')}</td>`).join('')}</tr>`).join('')}</tbody></table>
+      ${cs.length || data.standby ? `<div class="pa-coord">${cs.map(c => `${esc(c.role)}: <b>${esc(c.name)}</b>`).join(' · ')}${data.standby ? ` · Standby: ${esc(data.standby)}` : ''}</div>` : ''}</section>`;
+    }).join('');
+    const sig = (data.signatories || []).filter(s => s.name);
+    $('printArea').innerHTML = `<div class="pa-head"><img src="assets/logo.svg" alt="" /><div><h1>Daftar Piket Siaga Nataru</h1><p>${esc(data.org || '')} · ${esc(unit)} · ${esc(period)}</p></div></div>${days}
+      ${mode === 'all' && sig.length ? `<div class="pa-sign">${sig.map(s => `<div><span>${esc(s.label)}<br>${esc(s.role)}</span><b>${esc(s.name)}</b></div>`).join('')}</div>` : ''}`;
+  }
+  function doPrint(mode) { buildPrint(mode); $('printPop').hidden = true; $('printBtn').setAttribute('aria-expanded', 'false'); setTimeout(() => window.print(), 60); }
+
+  /* ---------- Cari petugas ---------- */
+  const nameCount = new Map();
+  entries.forEach(e => nameCount.set(e.name, (nameCount.get(e.name) || 0) + 1));
+  const allNames = [...nameCount.keys()].sort((a, b) => a.localeCompare(b, 'id'));
+  $('nameList').innerHTML = allNames.map(n => `<option value="${esc(n)}"></option>`).join('') + areas.map(a => `<option value="${esc(a.name)}">Area</option>`).join('');
+  let shiftFilter = 'all';
+  $('shiftSeg').innerHTML = ['all', ...shifts.map(s => s.name)].map(s => `<button type="button" data-shift="${esc(s)}" class="${s === 'all' ? 'active' : ''}">${s === 'all' ? 'Semua' : esc(s)}</button>`).join('');
+
+  function renderSearch() {
+    const q = norm($('searchInput').value), hidePast = $('hidePast').checked, n = now();
+    const out = $('searchResult');
+    if (!q) {
+      out.innerHTML = `<div class="directory"><h4>Daftar petugas (${allNames.length})</h4><div class="chips">${allNames.map(nm => `<button type="button" class="chip" data-name="${esc(nm)}">${esc(nm)} <small>${nameCount.get(nm)}×</small></button>`).join('')}</div></div>`;
+      return;
+    }
+    const person = allNames.find(nm => norm(nm) === q);
+    let rows = entries.filter(e => person ? e.name === person : (norm(e.name).includes(q) || norm(e.area).includes(q)));
+    const totalAll = rows.length;
+    if (shiftFilter !== 'all') rows = rows.filter(e => e.shift.name === shiftFilter);
+    const visible = hidePast ? rows.filter(e => e.slot.end > n) : rows;
+    let html = '';
+    if (person) {
+      const nextE = entries.find(e => e.name === person && e.slot.end > n);
+      const liveE = nextE && n >= nextE.slot.start;
+      const initials = person.split(' ').filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase();
+      const areasOf = new Set(entries.filter(e => e.name === person).map(e => e.area));
+      const ct = contactOf(person), wa = waUrl(person, nextE && nextE.slot, nextE && nextE.area), tel = telOf(person);
+      const contactHtml = `<div class="contact-actions">${wa ? `<a class="btn-wa" href="${esc(wa)}" target="_blank" rel="noopener"><svg><use href="#i-wa"/></svg>WhatsApp</a><a class="btn-call" href="tel:${esc(tel)}"><svg><use href="#i-phone"/></svg>Telepon</a><span class="phone-text">${esc(tel.replace(/^\+62/, '0'))}</span>` : '<span class="phone-text muted">Nomor HP belum tersedia</span>'}</div>`;
+      html += `<div class="person-card"><div class="avatar">${esc(initials)}</div><div><h3>${esc(person)}</h3><p>${ct && ct.unit ? esc(ct.unit) + ' · ' : ''}${totalAll} giliran · ${areasOf.size} area: ${esc([...areasOf].join(', '))}</p>${contactHtml}</div>
+        <div class="next-duty">${nextE ? `<small>${liveE ? 'Sedang bertugas' : 'Giliran berikutnya'}</small><b>${esc(fmtMid(nextE.date))}</b><span>${esc(nextE.shift.name)} ${nextE.shift.display} · ${esc(nextE.area)}</span><br><span style="color:#c4d4cb">${liveE ? 'selesai dalam ' + dur(nextE.slot.end - n) : 'dalam ' + dur(nextE.slot.start - n)}</span>` : '<small>Giliran berikutnya</small><b>Tidak ada lagi</b><span>Semua giliran sudah selesai</span>'}</div></div>`;
+    } else {
+      const matched = allNames.filter(nm => norm(nm).includes(q));
+      if (matched.length) html += `<div class="directory" style="margin-bottom:16px"><h4>Petugas yang cocok</h4><div class="chips">${matched.map(nm => `<button type="button" class="chip" data-name="${esc(nm)}">${esc(nm)} <small>${nameCount.get(nm)}×</small></button>`).join('')}</div></div>`;
+    }
+    if (!visible.length) {
+      html += `<div class="empty-state"><b>${totalAll ? 'Tidak ada giliran yang tersisa' : 'Tidak ditemukan'}</b>${totalAll ? 'Semua giliran untuk pencarian ini sudah lewat. Hilangkan centang “Sembunyikan yang sudah lewat” untuk melihatnya.' : 'Periksa ejaan nama atau coba ketik sebagian nama saja.'}</div>`;
+    } else {
+      const groups = new Map();
+      visible.forEach(e => { if (!groups.has(e.date)) groups.set(e.date, []); groups.get(e.date).push(e); });
+      html += `<div class="result-list">${[...groups].map(([d, list]) => {
+        const f = festive(d), past = list.every(e => e.slot.end <= n);
+        return `<div class="result-group${past ? ' past' : ''}"><div class="result-date"><b>${esc(fmtD(d, { weekday: 'long' }))}</b><small>${esc(fmtD(d, { day: 'numeric', month: 'long', year: 'numeric' }))}${f ? ` · <span class="festive-note">${esc(f)}</span>` : ''}</small></div><div class="result-items">${list.map(e => {
+          const isNow = n >= e.slot.start && n < e.slot.end;
+          return `<div class="result-item${isNow ? ' is-now' : ''}"><span class="shift-badge ${e.shift.key}">${esc(e.shift.name)} <small>${e.shift.display}</small></span>${person ? '' : `<button type="button" class="name-btn who" data-name="${esc(e.name)}">${esc(e.name)}</button>`}<span class="where">${esc(e.area)}</span>${isNow ? '<span class="now-badge" style="background:var(--yellow);font-size:12px;font-weight:800;padding:3px 8px;border-radius:99px">SEKARANG</span>' : ''}</div>`;
+        }).join('')}</div></div>`;
+      }).join('')}</div>`;
+    }
+    out.innerHTML = html;
+  }
+  function searchFor(name) {
+    $('searchInput').value = name; renderSearch();
+    document.getElementById('cari').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  /* ---------- Lampu natal & salju ---------- */
+  function buildLights() {
+    const box = $('lights'), w = box.clientWidth || window.innerWidth, step = 44, count = Math.ceil(w / step) + 1;
+    let path = 'M0 2';
+    for (let i = 0; i < count; i++) path += ` Q${i * step + step / 2} 11 ${(i + 1) * step} 2`;
+    box.innerHTML = `<svg class="wire" viewBox="0 0 ${w} 12" preserveAspectRatio="none"><path d="${path}" fill="none" stroke="#33494c" stroke-width="1.2"/></svg>` +
+      Array.from({ length: count }, (_, i) => `<span class="bulb c${i % 4}" style="left:${i * step + step / 2 - 4}px;animation-delay:${(i % 5) * -.5}s"></span>`).join('');
+  }
+  function startSnow() {
+    const cv = $('snow'), hero = cv.parentElement;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const ctx = cv.getContext('2d');
+    let flakes = [], W = 0, H = 0, running = true, raf;
+    const resize = () => {
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      W = hero.clientWidth; H = hero.clientHeight; cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const target = Math.min(90, Math.round(W * H / 11000));
+      flakes = Array.from({ length: target }, () => ({ x: Math.random() * W, y: Math.random() * H, r: Math.random() * 2.4 + .8, vy: Math.random() * .5 + .25, ph: Math.random() * 6.28, a: Math.random() * .5 + .45 }));
+    };
+    const step = () => {
+      ctx.clearRect(0, 0, W, H);
+      for (const f of flakes) {
+        f.y += f.vy; f.ph += .012; f.x += Math.sin(f.ph) * .35;
+        if (f.y > H + 4) { f.y = -4; f.x = Math.random() * W; }
+        ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, 6.283); ctx.fillStyle = `rgba(255,255,255,${f.a})`; ctx.fill();
+      }
+      if (running) raf = requestAnimationFrame(step);
+    };
+    resize(); step();
+    window.addEventListener('resize', resize);
+    new IntersectionObserver(([en]) => { const vis = en.isIntersecting && !document.hidden; if (vis && !running) { running = true; step(); } else if (!vis) { running = false; cancelAnimationFrame(raf); } }).observe(hero);
+  }
+
+  /* ---------- Navigasi aktif ---------- */
+  function scrollSpy() {
+    const ids = ['atas', 'sekarang', 'jadwal', 'cari'];
+    const links = document.querySelectorAll('[data-nav]');
+    const set = id => links.forEach(a => a.classList.toggle('active', a.dataset.nav === id));
+    const onScroll = () => {
+      const y = window.scrollY + window.innerHeight * .35;
+      let cur = 'atas';
+      ids.slice(1).forEach(id => { const el = document.getElementById(id); if (el && el.offsetTop <= y) cur = id; });
+      if (window.innerHeight + window.scrollY >= document.body.scrollHeight - 4) cur = 'cari';
+      set(cur);
+    };
+    window.addEventListener('scroll', onScroll, { passive: true }); onScroll();
+  }
+
+  /* ---------- Events ---------- */
+  $('prevBtn').addEventListener('click', () => moveView(-1));
+  $('nextBtn').addEventListener('click', () => moveView(1));
+  $('returnCurrent').addEventListener('click', () => { viewed = baseSlotIndex(now()); renderCards(); });
+  [['previousCard', -1], ['nextCard', 1]].forEach(([id, d]) => {
+    const card = $(id);
+    card.addEventListener('click', () => { if (!card.classList.contains('is-empty')) moveView(d); });
+    card.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && !card.classList.contains('is-empty')) { e.preventDefault(); moveView(d); } });
+  });
+  $('carousel').addEventListener('keydown', e => { if (e.key === 'ArrowLeft') moveView(-1); if (e.key === 'ArrowRight') moveView(1); });
+  let touchX = 0, touchY = 0;
+  $('carousel').addEventListener('touchstart', e => { touchX = e.changedTouches[0].clientX; touchY = e.changedTouches[0].clientY; }, { passive: true });
+  $('carousel').addEventListener('touchend', e => { const dx = e.changedTouches[0].clientX - touchX, dy = e.changedTouches[0].clientY - touchY; if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) moveView(dx < 0 ? 1 : -1); }, { passive: true });
+  $('copyCurrent').addEventListener('click', () => copyText(slotText(slots[viewed]), 'Daftar petugas disalin. Tempel di WhatsApp.'));
+  $('shareCurrent').addEventListener('click', () => shareSlot(slots[viewed]));
+
+  $('dateStrip').addEventListener('click', e => { const b = e.target.closest('.date-btn'); if (b) selectDay(Number(b.dataset.di), true); });
+  $('stripPrev').addEventListener('click', () => $('dateStrip').scrollBy({ left: -$('dateStrip').clientWidth * .8, behavior: 'smooth' }));
+  $('stripNext').addEventListener('click', () => $('dateStrip').scrollBy({ left: $('dateStrip').clientWidth * .8, behavior: 'smooth' }));
+  $('dayToday').addEventListener('click', () => selectDay(defaultDi(), true));
+  $('dayCopy').addEventListener('click', () => copyText(dayText(selDi), 'Jadwal tanggal ini disalin. Tempel di WhatsApp.'));
+  $('printBtn').addEventListener('click', e => { e.stopPropagation(); const p = $('printPop'); p.hidden = !p.hidden; $('printBtn').setAttribute('aria-expanded', String(!p.hidden)); });
+  $('printPop').addEventListener('click', e => { const b = e.target.closest('[data-print]'); if (b) doPrint(b.dataset.print); });
+  document.addEventListener('click', e => { if (!e.target.closest('.print-menu')) { $('printPop').hidden = true; $('printBtn').setAttribute('aria-expanded', 'false'); } });
+  document.addEventListener('click', e => { const b = e.target.closest('[data-name]'); if (b) searchFor(b.dataset.name); });
+
+  $('searchInput').addEventListener('input', renderSearch);
+  $('hidePast').addEventListener('change', renderSearch);
+  $('shiftSeg').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    shiftFilter = b.dataset.shift;
+    $('shiftSeg').querySelectorAll('button').forEach(x => x.classList.toggle('active', x === b));
+    renderSearch();
+  });
+  window.addEventListener('beforeprint', () => { if (!$('printArea').innerHTML) buildPrint('all'); });
+  let rz; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { buildLights(); centerStrip(); }, 150); });
+
+  /* ---------- Init ---------- */
+  if (params.get('nama')) $('searchInput').value = params.get('nama');
+  buildShiftStrip(); renderDateStrip(); renderBoard(); renderSearch(); buildLights(); scrollSpy(); startSnow();
+  tick(); setInterval(tick, 1000);
+  // Konten dibangun setelah halaman dimuat, jadi lompat ulang ke #anchor bila ada.
+  if (location.hash.length > 1) { const t = document.getElementById(decodeURIComponent(location.hash.slice(1))); if (t) requestAnimationFrame(() => t.scrollIntoView()); }
 })();
-
-
-
-
