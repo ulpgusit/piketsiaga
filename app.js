@@ -1,4 +1,4 @@
-/* Piket Siaga Nataru · halaman publik */
+/* Piket Siaga · halaman publik. Tema & label ada di themes.js */
 (() => {
   'use strict';
   const TZ = 'Asia/Jakarta';
@@ -8,16 +8,26 @@
   const params = new URLSearchParams(location.search);
 
   /* ---------- Data ---------- */
-  let data = window.PIKET_DATA;
-  if (params.has('pratinjau')) {
-    try {
-      const draft = JSON.parse(localStorage.getItem('piketDraft') || 'null');
-      if (draft && Array.isArray(draft.dates) && draft.dates.length) { data = draft; $('previewBanner').hidden = false; }
-    } catch (e) { /* abaikan */ }
-  }
+  const picked = window.PiketTheme.pick(), data = picked.data;
+  if (picked.draft) $('previewBanner').hidden = false;
   if (!data || !Array.isArray(data.dates) || !data.dates.length) {
     document.querySelector('main').innerHTML = '<div class="content" style="padding:80px 0"><h2>Data jadwal belum tersedia.</h2><p>Buka halaman admin untuk mengisi jadwal.</p></div>';
     return;
+  }
+
+  /* ---------- Tema & label ---------- */
+  const T = window.PiketTheme.resolve(data, picked.theme), L = T.labels;
+  const VER = (document.querySelector('[data-logo]').getAttribute('src').match(/\?.*/) || [''])[0];
+  document.documentElement.dataset.theme = T.id;
+  document.querySelectorAll('[data-lb]').forEach(el => { el.textContent = L[el.dataset.lb]; });
+  document.querySelectorAll('[data-logo]').forEach(el => { el.src = T.logo + VER; });
+  $('favicon').href = T.favicon + VER;
+  document.querySelector('meta[name=theme-color]').content = T.themeColor;
+  document.title = `${L.eventName} · ${data.unit || 'ULP Gunungsitoli'}`;
+  if (T.decor) {
+    document.querySelector('body > svg').insertAdjacentHTML('beforeend', T.decor.symbols);
+    $('ornaments').innerHTML = T.decor.ornaments;
+    $('snow').insertAdjacentHTML('afterend', T.decor.skyline());
   }
 
   // Waktu uji: ?waktu=2026-12-25T10:00 (untuk pengecekan tampilan)
@@ -71,7 +81,7 @@
   const firstName = n => String(n).split(' ')[0];
   function waUrl(name, slot, area) {
     const c = contactOf(name); if (!c || !c.phone) return '';
-    let msg = `Halo ${firstName(name)}, saya menghubungi terkait Piket Siaga Nataru ${unit}`;
+    let msg = `Halo ${firstName(name)}, saya menghubungi terkait ${L.eventName} ${unit}`;
     if (slot) msg += ` – shift ${slot.shift.name} ${fmtMid(slot.date)} (${slot.shift.display} WIB)${area ? ', ' + area : ''}`;
     return `https://wa.me/${c.phone}?text=${encodeURIComponent(msg + '.')}`;
   }
@@ -81,20 +91,15 @@
   };
   const telOf = name => { const c = contactOf(name); return c && c.phone ? `+${c.phone}` : ''; };
 
-  const festive = iso => ({ '12-24': 'Malam Natal', '12-25': 'Natal', '12-31': 'Malam Tahun Baru', '01-01': 'Tahun Baru' }[iso.slice(5)] || '');
-  const xYear = Number((dates.find(d => d.slice(5, 7) === '12') || data.start).slice(0, 4));
+  const festive = T.festive;
 
   /* ---------- Static text ---------- */
   const period = `${fmtD(dates[0], { day: 'numeric', month: 'long', year: 'numeric' })} – ${fmtD(dates[dates.length - 1], { day: 'numeric', month: 'long', year: 'numeric' })}`;
   $('periodText').textContent = period;
   $('footerPeriod').textContent = period;
-  $('heroUnit').textContent = unit;
+  $('cardUnit').textContent = unit.toUpperCase();
   $('brandUnit').textContent = `${unit}${/UP3/i.test(data.org || '') ? ' · ' + (data.org.match(/UP3\s+\w+/i) || [''])[0] : ''}`;
-  $('footerOrg').textContent = `Pelayanan Teknik · ${unit}`;
-  $('heroEyebrow').textContent = `SIAGA NATAL ${xYear} & TAHUN BARU ${xYear + 1}`;
-  $('tickerGreeting').textContent = `SELAMAT NATAL ${xYear} & TAHUN BARU ${xYear + 1}`;
-  $('artYear').textContent = `NATARU ${xYear}/${xYear + 1}`;
-  $('closingTitle').textContent = `Selamat Natal ${xYear} & Tahun Baru ${xYear + 1}.`;
+  $('footerOrg').textContent = `${L.team} · ${unit}`;
   if (data.updated) $('footerUpdated').textContent = `Data diperbarui ${fmtD(data.updated, { day: 'numeric', month: 'short', year: 'numeric' })}`;
   const people = new Set(entries.map(e => e.name));
   $('stats').innerHTML = [[dates.length, 'hari'], [areas.length, 'area'], [people.size, 'petugas'], [entries.length, 'giliran']]
@@ -123,13 +128,13 @@
 
   /* ---------- Clock & countdown ---------- */
   function countdownState(n) {
-    const xmas = at(`${xYear}-12-25`), xmasEnd = at(`${xYear}-12-26`), ny = at(`${xYear + 1}-01-01`), nyEnd = at(`${xYear + 1}-01-02`);
-    if (n < xmas) return { label: `Menuju Natal ${xYear}`, target: xmas };
-    if (n < xmasEnd) return { label: 'Hari ini', message: `Selamat Hari Natal ${xYear}!`, sub: 'Damai Natal untuk seluruh petugas yang bersiaga.' };
-    if (n < ny) return { label: `Menuju Tahun Baru ${xYear + 1}`, target: ny };
-    if (n < nyEnd) return { label: 'Hari ini', message: `Selamat Tahun Baru ${xYear + 1}!`, sub: 'Terima kasih telah menjaga terang di pergantian tahun.' };
+    for (const ev of T.events) {
+      const start = at(ev.date);
+      if (n < start) return { label: ev.label, target: start };
+      if (n < start.getTime() + ev.days * DAY) return { label: 'Hari ini', message: ev.message, sub: ev.sub };
+    }
     if (n < periodEnd) return { label: 'Periode siaga berakhir dalam', target: periodEnd };
-    return { label: 'Periode siaga', message: 'Siaga Nataru telah selesai.', sub: 'Terima kasih atas dedikasi seluruh petugas.' };
+    return { label: 'Periode siaga', message: L.doneText, sub: 'Terima kasih atas dedikasi seluruh petugas.' };
   }
   let cdMode = '';
   function renderCountdown(n) {
@@ -245,12 +250,12 @@
   const moveView = d => { const v = Math.max(0, Math.min(slots.length - 1, viewed + d)); if (v !== viewed) { viewed = v; renderCards(); } };
 
   /* ---------- Teks WhatsApp ---------- */
-  const header = () => `*PIKET SIAGA NATARU*\n${unit}`;
+  const header = () => `*${L.eventName.toUpperCase()}*\n${unit}`;
   function slotText(slot) {
     const lines = [header(), '', `*${fmtLong(slot.date)}*`, `Shift *${slot.shift.name}* (${slot.shift.display} WIB)`, ''];
     crewOf(slot).forEach(c => lines.push(`• ${c.area}: ${c.name || '-'}`));
     const cs = coordsOf(slot.di); if (cs.length) { lines.push(''); cs.forEach(c => lines.push(`${c.role}: ${c.name}`)); }
-    if (data.standby) lines.push(`Standby: ${data.standby}`);
+    if (data.standby) lines.push(`${L.standbyLabel}: ${data.standby}`);
     return lines.join('\n');
   }
   function dayText(di) {
@@ -261,7 +266,7 @@
       areas.forEach(a => lines.push(`• ${a.name}: ${String(nameAt(a, sh.name, di)).trim() || '-'}`));
     });
     const cs = coordsOf(di); if (cs.length) { lines.push(''); cs.forEach(c => lines.push(`${c.role}: ${c.name}`)); }
-    if (data.standby) lines.push(`Standby: ${data.standby}`);
+    if (data.standby) lines.push(`${L.standbyLabel}: ${data.standby}`);
     return lines.join('\n');
   }
 
@@ -270,38 +275,38 @@
   async function drawCard(slot, withImages) {
     const W = 1080, H = 1350, c = document.createElement('canvas'); c.width = W; c.height = H;
     const x = c.getContext('2d');
-    const bg = x.createLinearGradient(0, 0, W * .4, H); bg.addColorStop(0, '#174450'); bg.addColorStop(1, '#0c2830');
+    const bg = x.createLinearGradient(0, 0, W * .4, H); const K = T.card; bg.addColorStop(0, K.from); bg.addColorStop(1, K.to);
     x.fillStyle = bg; x.fillRect(0, 0, W, H);
     x.fillStyle = '#ffffff10'; for (let i = 0; i < 70; i++) { x.beginPath(); x.arc((i * 137) % W, (i * 89) % 520, (i % 3) + 1.5, 0, 7); x.fill(); }
-    x.fillStyle = '#f4c84b'; x.fillRect(0, 0, W, 10);
+    x.fillStyle = K.accent; x.fillRect(0, 0, W, 10);
     const F = (w, s) => `${w} ${s}px Manrope, "DM Sans", Arial, sans-serif`;
     if (withImages) {
-      const [logo, tech] = await Promise.all([loadImg('assets/logo.svg'), loadImg(techFor(slot))]);
+      const [logo, tech] = await Promise.all([loadImg(T.logo), loadImg(techFor(slot))]);
       if (tech) { x.globalAlpha = .22; const h = 560, w = h * tech.width / tech.height; x.drawImage(tech, W - w - 30, 40, w, h); x.globalAlpha = 1; }
       if (logo) x.drawImage(logo, 64, 60, 88, 88);
     }
-    x.fillStyle = '#ffffff'; x.font = F(800, 38); x.fillText('PIKET SIAGA NATARU', 170, 100);
-    x.fillStyle = '#b9d0bf'; x.font = F(600, 27); x.fillText(`Pelayanan Teknik · ${unit}`, 170, 140);
+    const fit = (text, w, size, maxW) => { let s = size; do { x.font = F(w, s); s -= 1; } while (x.measureText(text).width > maxW && s > 14); };
+    x.fillStyle = '#ffffff'; fit(L.eventName.toUpperCase(), 800, 38, W - 234); x.fillText(L.eventName.toUpperCase(), 170, 100);
+    x.fillStyle = K.soft; x.font = F(600, 27); x.fillText(`${L.team} · ${unit}`, 170, 140);
     const n = now(), live = n >= slot.start && n < slot.end;
-    x.fillStyle = live ? '#71cf8c' : '#f4c84b'; x.font = F(800, 24); x.fillText(live ? '● SEDANG BERLANGSUNG' : '● JADWAL GILIRAN', 64, 230);
+    x.fillStyle = live ? '#71cf8c' : K.accent; x.font = F(800, 24); x.fillText(live ? '● SEDANG BERLANGSUNG' : '● JADWAL GILIRAN', 64, 230);
     x.fillStyle = '#e6efe8'; x.font = F(700, 40); x.fillText(fmtLong(slot.date), 64, 292);
-    x.fillStyle = '#f4c84b'; x.font = F(800, 120); x.fillText(slot.shift.name, 58, 410);
+    x.fillStyle = K.accent; x.font = F(800, 120); x.fillText(slot.shift.name, 58, 410);
     x.fillStyle = '#d8e3d9'; x.font = F(700, 36); x.fillText(`${slot.shift.display} WIB`, 64, 468);
     let y = 540; x.strokeStyle = '#ffffff30'; x.lineWidth = 2; x.beginPath(); x.moveTo(64, y); x.lineTo(W - 64, y); x.stroke();
     const crew = crewOf(slot), rowH = Math.min(62, Math.floor(560 / Math.max(1, crew.length)));
     crew.forEach((r, i) => {
       const ry = y + 44 + i * rowH;
-      const fit = (text, w, size, maxW) => { let s = size; do { x.font = F(w, s); s -= 1; } while (x.measureText(text).width > maxW && s > 14); };
-      x.fillStyle = '#9fc3ab'; fit(r.area.toUpperCase(), 700, 23, 400); x.fillText(r.area.toUpperCase(), 64, ry);
+      x.fillStyle = K.area; fit(r.area.toUpperCase(), 700, 23, 400); x.fillText(r.area.toUpperCase(), 64, ry);
       x.fillStyle = '#ffffff'; fit(r.name || '—', 700, 32, W - 64 - 490); x.fillText(r.name || '—', 490, ry);
       x.strokeStyle = '#ffffff14'; x.beginPath(); x.moveTo(64, ry + 20); x.lineTo(W - 64, ry + 20); x.stroke();
     });
     y = y + 44 + crew.length * rowH + 10;
     const cs = coordsOf(slot.di);
-    x.font = F(600, 24); x.fillStyle = '#b9d0bf';
+    x.font = F(600, 24); x.fillStyle = K.soft;
     cs.slice(0, 3).forEach((cc, i) => x.fillText(`${cc.role}: ${cc.name}`, 64, y + i * 34));
-    x.fillStyle = '#f4c84b'; x.fillRect(0, H - 92, W, 92);
-    x.fillStyle = '#102e37'; x.font = F(800, 30); x.fillText(`✦ Selamat Natal ${xYear} & Tahun Baru ${xYear + 1} ✦`, 64, H - 34);
+    x.fillStyle = K.accent; x.fillRect(0, H - 92, W, 92);
+    x.fillStyle = K.ink; fit(`✦ ${L.greeting} ✦`, 800, 30, W - 128); x.fillText(`✦ ${L.greeting} ✦`, 64, H - 34);
     return new Promise((res, rej) => { try { c.toBlob(b => b ? res(b) : rej(new Error('blob')), 'image/png'); } catch (e) { rej(e); } });
   }
   async function shareSlot(slot) {
@@ -312,7 +317,7 @@
     const filename = `piket-${slot.date}-${slot.shift.key}.png`;
     const file = new File([blob], filename, { type: 'image/png' });
     try {
-      if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: 'Piket Siaga Nataru', text: `Piket ${slot.shift.name} · ${fmtLong(slot.date)}` }); return; }
+      if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: L.eventName, text: `Piket ${slot.shift.name} · ${fmtLong(slot.date)}` }); return; }
     } catch (e) { if (e.name === 'AbortError') return; }
     const url = URL.createObjectURL(blob), a = document.createElement('a'); a.href = url; a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1500);
     toast('Gambar kartu diunduh, siap dibagikan.');
@@ -344,14 +349,14 @@
     $('daySub').innerHTML = `${f ? `<span class="festive-note">✦ ${esc(f)}</span> · ` : ''}${areas.length} area · ${filled} giliran terisi${date === todayIso() ? ' · <b>hari ini</b>' : ''}`;
     $('dayToday').hidden = selDi === defaultDi();
     const liveSi = shifts.findIndex(sh => { const s = slotOf(selDi, sh.index); return n >= s.start && n < s.end; });
-    $('boardHead').innerHTML = `<tr><th>Area / tim</th>${shifts.map((sh, i) => `<th class="${i === liveSi ? 'now' : ''}"><span class="dot ${sh.key}"></span>${esc(sh.name)}${i === liveSi ? '<span class="now-badge">SEKARANG</span>' : ''}<span class="th-time">${sh.display} WIB</span></th>`).join('')}</tr>`;
+    $('boardHead').innerHTML = `<tr><th>${esc(L.areaLabel)}</th>${shifts.map((sh, i) => `<th class="${i === liveSi ? 'now' : ''}"><span class="dot ${sh.key}"></span>${esc(sh.name)}${i === liveSi ? '<span class="now-badge">SEKARANG</span>' : ''}<span class="th-time">${sh.display} WIB</span></th>`).join('')}</tr>`;
     $('boardBody').innerHTML = areas.map(a => `<tr><td class="area-cell">${esc(a.name)}</td>${shifts.map((sh, i) => {
       const nm = String(nameAt(a, sh.name, selDi)).trim();
       return `<td class="${i === liveSi ? 'now' : ''}" data-label="${esc(sh.name)}" data-shift="${sh.key}">${nm ? `<span class="name-wrap"><button type="button" class="name-btn" data-name="${esc(nm)}">${esc(nm)}</button>${waBtn(nm, slotOf(selDi, sh.index), a.name, 'light sm')}</span>` : '<span class="name-empty">—</span>'}</td>`;
     }).join('')}</tr>`).join('') || `<tr><td colspan="${shifts.length + 1}">Belum ada area.</td></tr>`;
     const cs = coordsOf(selDi);
     const parts = cs.map(c => `<span>${esc(c.role)}: <b>${esc(c.name)}</b></span>`);
-    if (data.standby) parts.push(`<span>Standby: <b>${esc(data.standby)}</b></span>`);
+    if (data.standby) parts.push(`<span>${esc(L.standbyLabel)}: <b>${esc(data.standby)}</b></span>`);
     $('dayFoot').innerHTML = parts.join('<span class="sep"></span>');
     $('dayFoot').hidden = !parts.length;
   }
@@ -363,12 +368,12 @@
     const days = list.map(di => {
       const d = dates[di], f = festive(d), cs = coordsOf(di);
       return `<section class="pa-day"><h2>${esc(fmtLong(d))}${f ? `<small>${esc(f)}</small>` : ''}</h2>
-      <table><thead><tr><th>Area / tim</th>${shifts.map(s => `<th>${esc(s.name)} (${s.display})</th>`).join('')}</tr></thead>
+      <table><thead><tr><th>${esc(L.areaLabel)}</th>${shifts.map(s => `<th>${esc(s.name)} (${s.display})</th>`).join('')}</tr></thead>
       <tbody>${areas.map(a => `<tr><td>${esc(a.name)}</td>${shifts.map(s => `<td>${esc(String(nameAt(a, s.name, di)).trim() || '—')}</td>`).join('')}</tr>`).join('')}</tbody></table>
-      ${cs.length || data.standby ? `<div class="pa-coord">${cs.map(c => `${esc(c.role)}: <b>${esc(c.name)}</b>`).join(' · ')}${data.standby ? ` · Standby: ${esc(data.standby)}` : ''}</div>` : ''}</section>`;
+      ${cs.length || data.standby ? `<div class="pa-coord">${cs.map(c => `${esc(c.role)}: <b>${esc(c.name)}</b>`).join(' · ')}${data.standby ? ` · ${esc(L.standbyLabel)}: ${esc(data.standby)}` : ''}</div>` : ''}</section>`;
     }).join('');
     const sig = (data.signatories || []).filter(s => s.name);
-    $('printArea').innerHTML = `<div class="pa-head"><img src="assets/logo.svg" alt="" /><div><h1>Daftar Piket Siaga Nataru</h1><p>${esc(data.org || '')} · ${esc(unit)} · ${esc(period)}</p></div></div>${days}
+    $('printArea').innerHTML = `<div class="pa-head"><img src="${T.logo}" alt="" /><div><h1>${esc(L.printTitle)}</h1><p>${esc(data.org || '')} · ${esc(unit)} · ${esc(period)}</p></div></div>${days}
       ${mode === 'all' && sig.length ? `<div class="pa-sign">${sig.map(s => `<div><span>${esc(s.label)}<br>${esc(s.role)}</span><b>${esc(s.name)}</b></div>`).join('')}</div>` : ''}`;
   }
   function doPrint(mode) { buildPrint(mode); $('printPop').hidden = true; $('printBtn').setAttribute('aria-expanded', 'false'); setTimeout(() => window.print(), 60); }
@@ -427,17 +432,18 @@
     document.getElementById('cari').scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
-  /* ---------- Lampu natal & salju ---------- */
+  /* ---------- Rangkaian hiasan & langit (salju / bintang) ---------- */
   function buildLights() {
-    const box = $('lights'), w = box.clientWidth || window.innerWidth, step = 44, count = Math.ceil(w / step) + 1;
+    const G = T.decor && T.decor.garland, box = $('lights'), w = box.clientWidth || window.innerWidth, step = G ? G.step : 44, count = Math.ceil(w / step) + 1;
     let path = 'M0 2';
     for (let i = 0; i < count; i++) path += ` Q${i * step + step / 2} 11 ${(i + 1) * step} 2`;
-    box.innerHTML = `<svg class="wire" viewBox="0 0 ${w} 12" preserveAspectRatio="none"><path d="${path}" fill="none" stroke="#33494c" stroke-width="1.2"/></svg>` +
-      Array.from({ length: count }, (_, i) => `<span class="bulb c${i % 4}" style="left:${i * step + step / 2 - 4}px;animation-delay:${(i % 5) * -.5}s"></span>`).join('');
+    box.innerHTML = `<svg class="wire" viewBox="0 0 ${w} 12" preserveAspectRatio="none"><path d="${path}" fill="none" stroke="${G ? G.wire : '#33494c'}" stroke-width="1.2"/></svg>` +
+      Array.from({ length: count }, (_, i) => G ? G.item(i, i * step + step / 2) : `<span class="bulb c${i % 4}" style="left:${i * step + step / 2 - 4}px;animation-delay:${(i % 5) * -.5}s"></span>`).join('');
   }
   function startSnow() {
     const cv = $('snow'), hero = cv.parentElement;
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const stars = !!T.decor && T.decor.sky === 'stars', still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (still && !stars) return;
     const ctx = cv.getContext('2d');
     let flakes = [], W = 0, H = 0, running = true, raf;
     const resize = () => {
@@ -449,14 +455,21 @@
     const step = () => {
       ctx.clearRect(0, 0, W, H);
       for (const f of flakes) {
-        f.y += f.vy; f.ph += .012; f.x += Math.sin(f.ph) * .35;
+        f.ph += .012;
+        if (stars) {
+          ctx.beginPath(); ctx.arc(f.x, f.y * .72, f.r * .62, 0, 6.283);
+          ctx.fillStyle = `rgba(${f.a > .75 ? '255,221,138' : '255,255,255'},${(f.a * (.55 + .45 * Math.sin(f.ph * 2))).toFixed(2)})`; ctx.fill();
+          continue;
+        }
+        f.y += f.vy; f.x += Math.sin(f.ph) * .35;
         if (f.y > H + 4) { f.y = -4; f.x = Math.random() * W; }
         ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, 6.283); ctx.fillStyle = `rgba(255,255,255,${f.a})`; ctx.fill();
       }
-      if (running) raf = requestAnimationFrame(step);
+      if (running && !still) raf = requestAnimationFrame(step);
     };
     resize(); step();
-    window.addEventListener('resize', resize);
+    window.addEventListener('resize', () => { resize(); if (still) step(); });
+    if (still) return;
     new IntersectionObserver(([en]) => { const vis = en.isIntersecting && !document.hidden; if (vis && !running) { running = true; step(); } else if (!vis) { running = false; cancelAnimationFrame(raf); } }).observe(hero);
   }
 
@@ -471,6 +484,7 @@
       ids.slice(1).forEach(id => { const el = document.getElementById(id); if (el && el.offsetTop <= y) cur = id; });
       if (window.innerHeight + window.scrollY >= document.body.scrollHeight - 4) cur = 'cari';
       set(cur);
+      document.body.classList.toggle('past-hero', window.scrollY > document.querySelector('.hero').offsetHeight - 60);
     };
     window.addEventListener('scroll', onScroll, { passive: true }); onScroll();
   }

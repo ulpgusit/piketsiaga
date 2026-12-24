@@ -210,3 +210,30 @@ tr.area-end td{border-bottom:2px solid #c9d6cb}
   .card .btn{white-space:normal;max-width:100%}
   .card .hint,.card p{overflow-wrap:anywhere}
 }
+
+/* Tema & label */
+[data-theme=idulfitri]{--ink:#0a3a2e;--ink2:#14503f;--muted:#5b7267;--paper:#fbf7ec;--paper2:#f3eedd;--line:#e6dfc9;--line2:#efe9d8;--yellow:#f0c35a;--pine:#12805c;--pine2:#e0f2e8}
+.theme-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px;margin-bottom:18px}
+.theme-card{background:#fff;border:2px solid var(--line);border-radius:18px;overflow:hidden}
+.theme-card.active{border-color:var(--pine)}
+.theme-card button{display:flex;width:100%;gap:16px;align-items:stretch;padding:0;border:0;background:none;text-align:left;cursor:pointer;font:inherit;color:inherit;position:relative}
+.theme-card button:focus-visible{outline:3px solid var(--yellow);outline-offset:-3px}
+.theme-art{display:grid;place-items:center;width:116px;min-height:138px;flex:none}
+.theme-info{padding:16px 16px 16px 0;min-width:0}
+.theme-info b{display:block;font:800 19px/1.2 var(--head);padding-right:84px}
+.theme-info small{display:block;margin:6px 0 12px;color:var(--muted);font-size:14.5px;line-height:1.45}
+.swatches{display:flex;gap:6px}
+.swatches i{width:22px;height:22px;border-radius:50%;box-shadow:inset 0 0 0 1px #0002}
+.theme-state{position:absolute;right:14px;top:14px;font-size:13.5px;font-weight:700;color:var(--muted)}
+.theme-card.active .theme-state{color:var(--pine)}
+.theme-card>a{display:block;padding:11px 16px;border-top:1px solid var(--line2);font-weight:700;font-size:14.5px;color:var(--pine)}
+.event-row .field{max-width:320px}
+.period-tip{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+.period-tip span{flex:1 1 320px}
+.label-group{border-top:1px solid var(--line2);padding:4px 0}
+.label-group summary{cursor:pointer;padding:12px 0;font-weight:800;font-size:16.5px}
+.label-group summary small{font-weight:600;color:var(--muted);margin-left:6px}
+.label-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:14px;padding:4px 0 18px}
+.label-grid .wide{grid-column:1/-1}
+.label-grid textarea{width:100%;font:inherit;padding:10px 12px;border:1.5px solid #d4ddd4;border-radius:10px;background:#fbfcf9;resize:vertical}
+.label-grid .changed input,.label-grid .changed textarea{border-color:var(--pine);background:var(--pine2)}

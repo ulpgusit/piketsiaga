@@ -1,4 +1,4 @@
-# Piket Siaga Nataru · ULP Gunungsitoli
+# Piket Siaga · ULP Gunungsitoli
 
 Situs statis (tanpa build, tanpa server) untuk GitHub Pages atau hosting statis apa pun.
 
@@ -6,9 +6,11 @@ Situs statis (tanpa build, tanpa server) untuk GitHub Pages atau hosting statis 
 |---|---|
 | `index.html`, `style.css`, `app.js` | Halaman publik |
 | `schedule.js` | **Data jadwal** (satu-satunya file yang berubah saat jadwal diperbarui) |
+| `themes.js`, `tema-idulfitri.css` | Tema acara (Nataru, Idul Fitri), label bawaan, dan hiasan |
 | `admin.html`, `admin.css`, `admin.js` | Halaman admin ber-PIN |
 | `xlsx-import.js` | Pembaca Excel (.xlsx) di peramban, tanpa pustaka luar |
 | `favicon.svg`, `assets/logo.svg` | Logo perisai + pohon natal + petir |
+| `favicon-idulfitri.svg`, `assets/logo-idulfitri.svg` | Logo tema Idul Fitri |
 | `assets/teknisi-*.png` | Ilustrasi teknisi |
 | `assets/template-jadwal-piket.xlsx` | Contoh format Excel untuk impor |
 
@@ -35,12 +37,17 @@ Situs statis (tanpa build, tanpa server) untuk GitHub Pages atau hosting statis 
 
 Draf tersimpan otomatis di peramban (localStorage) sampai diterbitkan.
 
+## Tema & label
+Tab **Tema & label** di admin: pilih tema, atur tanggal 1 Syawal, dan ubah judul atau label (termasuk jabatan koordinator). Pilihan tersimpan di `schedule.js` (`theme`, `eventDate`, `labels`). Contoh tampilan tanpa menerbitkan: `index.html?tema=idulfitri`.
+
 ## Mengganti PIN
 PIN tidak disimpan sebagai teks, melainkan hash SHA-256 dari `piket-siaga:<PIN>` di `admin.js` (konstanta `PIN_HASH`). Untuk PIN baru, jalankan di PowerShell lalu salin hasilnya ke `PIN_HASH`:
 
 ```powershell
 $s=[Security.Cryptography.SHA256]::Create(); ($s.ComputeHash([Text.Encoding]::UTF8.GetBytes('piket-siaga:PINBARU')) | % { $_.ToString('x2') }) -join ''
 ```
+
+**Menghubungkan HP admin lain:** di perangkat yang sudah terhubung, buka tab Terbitkan lalu klik **Tampilkan QR**. Pindai dengan kamera HP baru dan masukkan PIN. QR berisi token GitHub, jadi jangan difoto atau dibagikan. Jika bocor, hapus token di GitHub lalu buat yang baru.
 
 **Catatan privasi:** nomor HP di `schedule.js` dapat dilihat siapa pun yang membuka situs. Hanya nama, nomor, dan unit yang disimpan (NIP, email, alamat, agama tidak ikut).
 

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Logo Piket Siaga Idul Fitri">
+  <defs>
+    <linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#158060"/><stop offset="1" stop-color="#05281f"/></linearGradient>
+    <linearGradient id="m" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff0b5"/><stop offset="1" stop-color="#e2a832"/></linearGradient>
+    <linearGradient id="b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff6c9"/><stop offset="1" stop-color="#ffc21f"/></linearGradient>
+    <radialGradient id="g"><stop offset="0" stop-color="#ffe27a" stop-opacity=".6"/><stop offset="1" stop-color="#ffe27a" stop-opacity="0"/></radialGradient>
+    <clipPath id="c"><path d="M32 4.500 55 12v18.200c0 15.200-9.800 24.800-23 29.200C18.800 55 9 45.400 9 30.200V12Z"/></clipPath>
+    <mask id="k"><rect width="64" height="64" fill="#fff"/><circle cx="37.500" cy="24" r="13.200" fill="#000"/></mask>
+  </defs>
+  <path d="M32 2.500 57 10.600v19.600c0 16.300-10.700 26.700-25 31.300C17.700 56.900 7 46.500 7 30.200V10.600Z" fill="url(#s)" stroke="#f0c35a" stroke-width="2.400" stroke-linejoin="round"/>
+  <circle cx="35" cy="25" r="18" fill="url(#g)"/>
+  <circle cx="31" cy="27" r="17" fill="url(#m)" mask="url(#k)"/>
+  <g clip-path="url(#c)">
+    <path d="M8 64V50h11v-7l2.500-5 2.500 5v5h3c0-5 3-7 5-10 2 3 5 5 5 10h3v-5l2.500-5 2.500 5v7h11v14Z" fill="#041f18"/>
+    <path d="M30 60v-6c0-2 1.500-2.500 2-4 .5 1.500 2 2 2 4v6ZM20.500 46h2v3h-2ZM41.500 46h2v3h-2ZM25.500 53h2v3h-2ZM36.500 53h2v3h-2Z" fill="#ffd467"/>
+  </g>
+  <path d="M41.500 10 31 23.500h6.200L33.500 34 46 19.800h-6.600L42.500 10Z" fill="url(#b)" stroke="#7a4f00" stroke-width=".9" stroke-linejoin="round"/>
+</svg>

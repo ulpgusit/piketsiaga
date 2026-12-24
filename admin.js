@@ -1,4 +1,4 @@
-/* Piket Siaga Nataru · Admin */
+/* Piket Siaga · Admin */
 (() => {
   'use strict';
   // SHA-256 dari "piket-siaga:" + PIN. Untuk mengganti PIN, lihat README.md.
@@ -11,7 +11,8 @@
   const TZ = 'Asia/Jakarta';
   const todayIso = () => new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
   const fmt = (iso, o) => new Intl.DateTimeFormat('id-ID', { timeZone: 'UTC', ...o }).format(new Date(iso + 'T00:00:00Z'));
-  const festive = iso => ({ '12-24': 'Malam Natal', '12-25': 'Natal', '12-31': 'Malam Tahun Baru', '01-01': 'Tahun Baru' }[iso.slice(5)] || '');
+  const theme = () => window.PiketTheme.resolve(draft);
+  const festive = iso => theme().festive(iso);
   const tc = s => (window.PiketXlsx ? window.PiketXlsx.titleCase(s) : s);
 
   let toastT;
@@ -59,7 +60,7 @@
   }
   function blank() {
     const y = Number(todayIso().slice(0, 4));
-    return { version: 2, title: 'Piket Siaga Nataru', org: '', unit: '', start: `${y}-12-18`, end: `${y + 1}-01-08`, dates: rangeDates(`${y}-12-18`, `${y + 1}-01-08`), shifts: clone(DEFAULT_SHIFTS), coordinators: [], areas: [], standby: '', signatories: [] };
+    return { version: 2, title: 'Piket Siaga', org: '', unit: '', start: `${y}-12-18`, end: `${y + 1}-01-08`, dates: rangeDates(`${y}-12-18`, `${y + 1}-01-08`), shifts: clone(DEFAULT_SHIFTS), coordinators: [], areas: [], standby: '', signatories: [] };
   }
   function normalize(d) {
     d.shifts = Array.isArray(d.shifts) && d.shifts.length ? d.shifts : clone(DEFAULT_SHIFTS);
@@ -73,7 +74,11 @@
     const ct = {};
     Object.entries(d.contacts && typeof d.contacts === 'object' ? d.contacts : {}).forEach(([k, v]) => { if (k.trim()) ct[k.trim()] = { phone: String((v && v.phone) || ''), unit: String((v && v.unit) || '') }; });
     d.contacts = ct;
-    d.standby = d.standby || ''; d.unit = d.unit || ''; d.org = d.org || ''; d.title = d.title || 'Piket Siaga Nataru'; d.version = 2;
+    d.standby = d.standby || ''; d.unit = d.unit || ''; d.org = d.org || ''; d.title = d.title || 'Piket Siaga'; d.version = 2;
+    d.theme = window.PiketTheme.idOf(d); d.eventDate = d.eventDate || '';
+    const lb = {};
+    Object.entries(d.labels && typeof d.labels === 'object' ? d.labels : {}).forEach(([g, o]) => { const c = {}; Object.entries(o || {}).forEach(([k, v]) => { if (String(v).trim()) c[k] = String(v); }); if (Object.keys(c).length) lb[g] = c; });
+    d.labels = lb;
     return d;
   }
   const canon = v => Array.isArray(v) ? v.map(canon) : v && typeof v === 'object' ? Object.keys(v).sort().reduce((o, k) => (o[k] = canon(v[k]), o), {}) : v;
@@ -112,16 +117,19 @@
     const L = normalize(clone(LIVE));
     const k = [...new Set([...Object.keys(L.contacts), ...Object.keys(draft.contacts)])].filter(n => !same(L.contacts[n] || null, draft.contacts[n] || null)).length;
     if (k) parts.push(`${k} perubahan kontak`);
+    if (L.theme !== draft.theme) parts.push(`tema ${window.PiketTheme.THEMES[draft.theme].name}`);
+    if (!same(L.labels, draft.labels)) parts.push('perubahan label');
     if (!same(L.coordinators, draft.coordinators)) parts.push('perubahan koordinator');
     return parts.join(', ') || 'perubahan info jadwal';
   }
-  function isDirty() { const s = stable(draft); return s !== stable(LIVE) && s !== localStorage.getItem(PUB_KEY); }
+  const liveStable = () => (LIVE ? stable(normalize(clone(LIVE))) : '');
+  function isDirty() { const s = stable(draft); return s !== liveStable() && s !== localStorage.getItem(PUB_KEY); }
   function updateDirty() {
     const dirty = isDirty();
     $('dirtyBadge').hidden = !dirty;
     $('quickPublish').classList.toggle('has-changes', dirty);
     const st = $('publishStatus');
-    if (!dirty) { st.className = 'status-line clean'; st.textContent = localStorage.getItem(PUB_KEY) === stable(draft) && stable(draft) !== stable(LIVE) ? '✓ Draf ini sudah diterbitkan. Halaman publik akan berubah setelah GitHub Pages selesai memperbarui (±1 menit).' : '✓ Draf sama dengan data yang sedang tayang.'; return; }
+    if (!dirty) { st.className = 'status-line clean'; st.textContent = localStorage.getItem(PUB_KEY) === stable(draft) && stable(draft) !== liveStable() ? '✓ Draf ini sudah diterbitkan. Halaman publik akan berubah setelah GitHub Pages selesai memperbarui (±1 menit).' : '✓ Draf sama dengan data yang sedang tayang.'; return; }
     st.className = 'status-line dirty';
     st.textContent = diffCount().period ? '⚠ Periode atau struktur jadwal berubah dan belum diterbitkan.' : `⚠ Ada ${describeChanges()} yang belum diterbitkan.`;
   }
@@ -132,6 +140,7 @@
     document.querySelectorAll('.panel').forEach(p => p.hidden = p.dataset.panel !== name);
     sessionStorage.setItem('piketTab', name);
     if (name === 'editor') renderEditor();
+    if (name === 'theme') renderTheme();
     if (name === 'contacts') renderContacts();
     if (name === 'publish') updateDirty();
   }
@@ -139,6 +148,7 @@
 
   /* =================== Info =================== */
   function renderInfo() {
+    applyBrand();
     $('fStart').value = draft.start; $('fEnd').value = draft.end;
     $('fUnit').value = draft.unit; $('fOrg').value = draft.org; $('fStandby').value = draft.standby;
     $('periodInfo').innerHTML = `Periode: <b>${fmt(draft.start, { day: 'numeric', month: 'long', year: 'numeric' })} – ${fmt(draft.end, { day: 'numeric', month: 'long', year: 'numeric' })}</b> · ${draft.dates.length} hari · ${draft.areas.length} area`;
@@ -168,6 +178,75 @@
   $('sigList').addEventListener('input', e => { const i = e.target.dataset.sig; if (i === undefined) return; draft.signatories[i][e.target.dataset.k] = e.target.value; save(); });
   $('sigList').addEventListener('click', e => { const i = e.target.dataset.delsig; if (i === undefined) return; draft.signatories.splice(i, 1); save(); renderSigs(); });
   $('addSig').addEventListener('click', () => { draft.signatories.push({ label: 'Diketahui oleh', role: '', name: '' }); save(); renderSigs(); });
+
+  /* =================== Tema & label =================== */
+  const PT = window.PiketTheme, VER = (document.querySelector('[data-logo]').getAttribute('src').match(/\?.*/) || [''])[0];
+  const longDate = d => fmt(d, { day: 'numeric', month: 'long', year: 'numeric' });
+  function applyBrand() {
+    const T = theme();
+    document.documentElement.dataset.theme = T.id;
+    document.querySelectorAll('[data-logo]').forEach(el => { el.src = T.logo + VER; });
+    $('favicon').href = T.favicon + VER; document.querySelector('meta[name=theme-color]').content = T.themeColor;
+    $('adminEvent').textContent = T.labels.eventName; $('coordTitle').textContent = T.labels.dutyTitle;
+    document.title = `Admin · ${T.labels.eventName}`;
+  }
+  function renderTheme() {
+    const T = theme();
+    $('themeGrid').innerHTML = Object.entries(PT.THEMES).map(([id, t]) => `<div class="theme-card${id === T.id ? ' active' : ''}">
+      <button type="button" role="radio" aria-checked="${id === T.id}" data-theme-id="${id}"><span class="theme-art" style="background:linear-gradient(160deg,${t.swatch[0]},${t.swatch[1]})"><img src="${t.logo + VER}" alt="" width="72" height="72" /></span><span class="theme-info"><b>${esc(t.name)}</b><small>${esc(t.desc)}</small><span class="swatches">${t.swatch.map(c => `<i style="background:${c}"></i>`).join('')}</span></span><span class="theme-state">${id === T.id ? '✓ Dipakai' : 'Pilih'}</span></button>
+      <a href="index.html?pratinjau=1&amp;tema=${id}" target="_blank" rel="noopener">Lihat contoh tampilan</a></div>`).join('');
+    const inside = draft.dates.includes(T.mainDate), [s, e] = T.period;
+    $('eventRow').innerHTML = (T.id === 'idulfitri'
+      ? `<label class="field"><span>Hari pertama Idul Fitri (1 Syawal)</span><input type="date" id="fEvent" value="${esc(T.mainDate)}" /></label><p class="hint">${T.mainDate === '2027-03-10' ? 'Tanggal 10 Maret 2027 mengikuti SKB 3 Menteri. ' : 'Tanggal ini perkiraan kalender atau isian Anda. '}Sesuaikan bila sidang isbat menetapkan tanggal lain. Dipakai untuk hitung mundur, tanda Malam Takbiran, dan ucapan.</p>`
+      : `<p>Hitung mundur memakai Natal <b>25 Desember ${T.vars.tahun}</b> dan Tahun Baru <b>1 Januari ${T.vars.tahun2}</b>.</p>`)
+      + (inside ? `<div class="check-item ok"><span>✓ Periode jadwal (${longDate(draft.start)} – ${longDate(draft.end)}) sudah mencakup hari acara.</span></div>`
+        : `<div class="check-item warn period-tip"><span>⚠ Periode jadwal masih <b>${longDate(draft.start)} – ${longDate(draft.end)}</b>, belum mencakup hari acara. Saat acara ini mulai disiapkan, buat periode baru. Area, koordinator, dan kontak tetap; nama petugas dikosongkan untuk diisi ulang.</span><button type="button" class="btn soft sm" id="usePeriod" data-s="${s}" data-e="${e}">Buat periode ${fmt(s, { day: 'numeric', month: 'short' })} – ${longDate(e)}</button></div>`);
+    renderLabels();
+  }
+  const groupOf = k => (k in PT.COMMON ? 'umum' : draft.theme);
+  function renderLabels() {
+    const T = theme(), roles = [...new Set(draft.coordinators.map(c => c.role).filter(Boolean))];
+    $('labelForm').innerHTML = PT.FIELDS.map(([title, scope, list], gi) => `<details class="label-group"${gi < 2 ? ' open' : ''}><summary>${esc(title)}${scope === 'tema' ? ` <small>khusus tema ${esc(T.name)}</small>` : ''}</summary><div class="label-grid">${list.map(([k, name, wide]) => {
+      const own = T.labels[k] !== T.defaults[k];
+      return `<label class="field${wide ? ' wide' : ''}${own ? ' changed' : ''}"><span>${esc(name)}</span>${wide ? `<textarea rows="2" data-lbl="${k}" placeholder="${esc(T.defaults[k])}">${esc(T.labels[k])}</textarea>` : `<input type="text" data-lbl="${k}" value="${esc(T.labels[k])}" placeholder="${esc(T.defaults[k])}" />`}</label>`;
+    }).join('')}${title === 'Bagian koordinator' ? roles.map(r => `<label class="field"><span>Jabatan “${esc(r)}”</span><input type="text" data-role="${esc(r)}" value="${esc(r)}" /></label>`).join('') : ''}</div></details>`).join('');
+  }
+  $('themeGrid').addEventListener('click', e => {
+    const b = e.target.closest('[data-theme-id]'); if (!b || b.dataset.themeId === draft.theme) return;
+    draft.theme = b.dataset.themeId; save(); applyBrand(); renderTheme();
+    toast(`Tema ${PT.THEMES[draft.theme].name} dipilih di draf. Situs baru berubah setelah Anda menerbitkan.`);
+  });
+  $('eventRow').addEventListener('change', e => {
+    if (e.target.id !== 'fEvent') return;
+    draft.eventDate = e.target.value; save();
+    if (e.target.value && theme().mainDate !== e.target.value) toast('Tanggal itu terlalu jauh dari periode jadwal, jadi dipakai tanggal bawaan.');
+    renderTheme();
+  });
+  $('eventRow').addEventListener('click', e => {
+    const b = e.target.closest('#usePeriod'); if (!b) return;
+    if (!confirm(`Buat periode ${longDate(b.dataset.s)} – ${longDate(b.dataset.e)}?\n\nNama petugas pada tanggal lama akan dikosongkan dari draf. Cadangan jadwal lama diunduh otomatis lebih dulu.`)) return;
+    download(`cadangan-jadwal-${draft.start}.json`, JSON.stringify(draft, null, 1), 'application/json');
+    changePeriod(b.dataset.s, b.dataset.e); renderTheme();
+  });
+  $('labelForm').addEventListener('input', e => {
+    const k = e.target.dataset.lbl; if (!k) return;
+    const T = theme(), v = e.target.value.trim(), g = groupOf(k), box = draft.labels[g] = draft.labels[g] || {};
+    if (!v || v === T.defaults[k]) delete box[k]; else box[k] = T.unfill(v);
+    if (!Object.keys(box).length) delete draft.labels[g];
+    e.target.closest('.field').classList.toggle('changed', !!box[k]); applyBrand(); save();
+  });
+  $('labelForm').addEventListener('change', e => {
+    const t = e.target;
+    if (t.dataset.lbl) { t.value = theme().labels[t.dataset.lbl]; return; }
+    if (t.dataset.role === undefined) return;
+    const to = t.value.trim(), from = t.dataset.role; if (!to) { t.value = from; return; }
+    draft.coordinators.forEach(c => { if (c.role === from) c.role = to; });
+    t.dataset.role = to; t.closest('.field').querySelector('span').textContent = `Jabatan “${to}”`; save();
+  });
+  $('resetLabels').addEventListener('click', () => {
+    if (!confirm('Kembalikan label umum dan label tema ini ke tulisan bawaan?')) return;
+    delete draft.labels.umum; delete draft.labels[draft.theme]; save(); applyBrand(); renderLabels();
+  });
 
   /* =================== Editor =================== */
   let view = 'matrix', dayIdx = 0;
@@ -511,7 +590,7 @@
   /* =================== Terbitkan =================== */
   function buildJs() {
     const out = clone(draft); out.updated = todayIso();
-    return `/* Data jadwal Piket Siaga Nataru. Diperbarui ${out.updated} lewat admin.html. */\nwindow.PIKET_DATA = ${JSON.stringify(out, null, 1)};\n`;
+    return `/* Data jadwal Piket Siaga. Diperbarui ${out.updated} lewat admin.html. */\nwindow.PIKET_DATA = ${JSON.stringify(out, null, 1)};\n`;
   }
   function download(name, text, type) {
     const blob = new Blob([text], { type }), url = URL.createObjectURL(blob), a = document.createElement('a');
@@ -526,7 +605,7 @@
     const rows = [], merges = [], blank = () => Array(C0 + n).fill(null);
     const add = r => { rows.push(r); return rows.length; };
     const cell = (v, s) => ({ v, s });
-    add([null, cell('DAFTAR PIKET SIAGA KEYPOINT NATARU', 2)]);
+    add([null, cell(theme().labels.printTitle.toUpperCase(), 2)]);
     add([null, cell(`${long(d.dates[0])} - ${long(d.dates[n - 1])}`, 1)]);
     add([null, cell(d.org || '', 1)]);
     add([null, cell(d.unit || '', 1)]);

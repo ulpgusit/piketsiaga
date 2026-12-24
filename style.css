@@ -127,7 +127,7 @@ img{max-width:100%}
 .o4{right:3%;height:150px;animation-delay:-.7s}.o4 i{background:#e5483f;width:22px;height:22px;margin-left:-11px}
 @keyframes sway{0%,100%{transform:rotate(3deg)}50%{transform:rotate(-3deg)}}
 .hero-bottom{position:absolute;bottom:0;left:0;right:0;z-index:3;background:var(--ink);color:#e8eee5;height:48px;display:flex;align-items:center;justify-content:center;overflow:hidden}
-.ticker{display:flex;gap:20px;align-items:center;font-size:13.5px;letter-spacing:.18em;font-weight:600;white-space:nowrap}
+.ticker{text-transform:uppercase;display:flex;gap:20px;align-items:center;font-size:13.5px;letter-spacing:.18em;font-weight:600;white-space:nowrap}
 .ticker i{font-style:normal;color:var(--yellow)}
 
 /* ---------- Live section ---------- */

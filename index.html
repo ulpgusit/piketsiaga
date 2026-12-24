@@ -4,14 +4,19 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#102e37" />
-  <meta name="description" content="Jadwal Piket Siaga Natal &amp; Tahun Baru Pelayanan Teknik ULP Gunungsitoli: siapa yang berjaga sekarang, jadwal harian, dan pencarian petugas." />
-  <title>Piket Siaga Nataru · ULP Gunungsitoli</title>
-  <link rel="icon" href="favicon.svg?v=20261221b" type="image/svg+xml" />
-  <link rel="apple-touch-icon" href="assets/logo.svg?v=20261221b" />
+  <meta name="description" content="Jadwal Piket Siaga Pelayanan Teknik ULP Gunungsitoli: siapa yang berjaga sekarang, jadwal harian, dan pencarian petugas." />
+  <title>Piket Siaga · ULP Gunungsitoli</title>
+  <link rel="icon" id="favicon" href="favicon.svg?v=20261224c" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="assets/logo.svg?v=20261224c" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=20261221b" />
+  <link rel="stylesheet" href="style.css?v=20261224c" />
+  <link rel="stylesheet" href="tema-idulfitri.css?v=20261224c" />
+  <!-- Dimuat di awal supaya tema yang dipilih admin langsung tampil tanpa kedip -->
+  <script src="schedule.js?v=20261224c"></script>
+  <script src="themes.js?v=20261224c"></script>
+  <script>(() => { const p = PiketTheme.pick(); document.documentElement.dataset.theme = PiketTheme.idOf(p.data, p.theme); })();</script>
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -40,14 +45,14 @@
 
   <header class="topbar" id="topbar">
     <div class="topbar-inner">
-      <a class="brand" href="#atas" aria-label="Piket Siaga Nataru, ke atas halaman">
-        <img src="assets/logo.svg?v=20261221b" alt="" class="brand-mark" width="46" height="46" />
-        <span><b>Piket Siaga Nataru</b><small id="brandUnit">ULP Gunungsitoli · UP3 Nias</small></span>
+      <a class="brand" href="#atas" aria-label="Ke atas halaman">
+        <img data-logo src="assets/logo.svg?v=20261224c" alt="" class="brand-mark" width="46" height="46" />
+        <span><b data-lb="eventName">Piket Siaga</b><small id="brandUnit">ULP Gunungsitoli · UP3 Nias</small></span>
       </a>
       <nav class="main-nav" aria-label="Navigasi utama">
-        <a href="#sekarang" data-nav="sekarang"><svg><use href="#i-bolt"/></svg>Piket sekarang</a>
-        <a href="#jadwal" data-nav="jadwal"><svg><use href="#i-cal"/></svg>Jadwal harian</a>
-        <a href="#cari" data-nav="cari"><svg><use href="#i-search"/></svg>Cari petugas</a>
+        <a href="#sekarang" data-nav="sekarang"><svg><use href="#i-bolt"/></svg><span data-lb="navNow">Piket sekarang</span></a>
+        <a href="#jadwal" data-nav="jadwal"><svg><use href="#i-cal"/></svg><span data-lb="navDay">Jadwal harian</span></a>
+        <a href="#cari" data-nav="cari"><svg><use href="#i-search"/></svg><span data-lb="navSearch">Cari petugas</span></a>
       </nav>
       <div class="clock-chip" aria-live="off"><span class="pulse"></span><span id="clockText">—</span></div>
     </div>
@@ -59,34 +64,34 @@
       <canvas class="snow" id="snow" aria-hidden="true"></canvas>
       <div class="hero-inner">
         <div class="hero-copy">
-          <div class="eyebrow"><svg><use href="#i-star"/></svg> <span id="heroEyebrow">SIAGA NATAL &amp; TAHUN BARU</span></div>
-          <h1>Jaga terang,<br /><em>siap melayani.</em></h1>
-          <p class="lead">Siapa yang berjaga sekarang, jadwal tiap hari, dan giliran setiap petugas Pelayanan Teknik <span id="heroUnit">ULP Gunungsitoli</span>, dalam satu halaman.</p>
+          <div class="eyebrow"><svg><use href="#i-star"/></svg> <span data-lb="heroEyebrow"></span></div>
+          <h1><span data-lb="heroTitle1">Jaga terang,</span><br /><em data-lb="heroTitle2">siap melayani.</em></h1>
+          <p class="lead" data-lb="lead"></p>
 
           <div class="countdown" id="countdown">
-            <div class="countdown-head"><svg><use href="#i-spark"/></svg><span id="cdLabel">Menuju Natal</span></div>
+            <div class="countdown-head"><svg><use href="#i-spark"/></svg><span id="cdLabel"></span></div>
             <div class="countdown-body" id="cdBody"></div>
           </div>
 
           <div class="hero-actions">
-            <a class="btn btn-primary" href="#sekarang"><svg><use href="#i-bolt"/></svg>Lihat piket sekarang</a>
-            <a class="btn btn-ghost" href="#cari"><svg><use href="#i-search"/></svg>Cari jadwal saya</a>
+            <a class="btn btn-primary" href="#sekarang"><svg><use href="#i-bolt"/></svg><span data-lb="ctaNow">Lihat piket sekarang</span></a>
+            <a class="btn btn-ghost" href="#cari"><svg><use href="#i-search"/></svg><span data-lb="ctaSearch">Cari jadwal saya</span></a>
           </div>
-          <div class="hero-meta"><svg><use href="#i-cal"/></svg><span><b id="periodText">—</b><small>Gunungsitoli · WIB (UTC+7)</small></span></div>
+          <div class="hero-meta"><svg><use href="#i-cal"/></svg><span><b id="periodText">—</b><small data-lb="place">Gunungsitoli · WIB (UTC+7)</small></span></div>
         </div>
 
         <div class="hero-art" aria-hidden="true">
-          <div class="ornaments">
+          <div class="ornaments" id="ornaments">
             <span class="orn o1"><i></i></span><span class="orn o2"><i></i></span><span class="orn o3"><i></i></span><span class="orn o4"><i></i></span>
           </div>
           <div class="sun-disc"></div>
           <div class="art-ring ring-one"></div>
           <div class="art-ring ring-two"></div>
           <img src="assets/teknisi-ceria.png" alt="" width="395" height="1312" />
-          <div class="art-tag"><img src="assets/logo.svg?v=20261221b" alt="" width="26" height="26" /> <span>SIAGA BERSAMA<br /><small id="artYear">NATARU</small></span></div>
+          <div class="art-tag"><img data-logo src="assets/logo.svg?v=20261224c" alt="" width="26" height="26" /> <span><span data-lb="artTag1">SIAGA BERSAMA</span><br /><small data-lb="artTag2"></small></span></div>
         </div>
       </div>
-      <div class="hero-bottom"><div class="ticker"><span>PELAYANAN TEKNIK</span><i>✦</i><span>CEPAT · AMAN · ANDAL</span><i>✦</i><span id="tickerGreeting">SELAMAT NATAL &amp; TAHUN BARU</span></div></div>
+      <div class="hero-bottom"><div class="ticker"><span data-lb="team">Pelayanan Teknik</span><i>✦</i><span data-lb="motto">CEPAT · AMAN · ANDAL</span><i>✦</i><span data-lb="greeting"></span></div></div>
     </section>
 
     <!-- PIKET SEKARANG -->
@@ -94,8 +99,8 @@
       <div class="content">
         <div class="section-heading">
           <div>
-            <div class="eyebrow dark"><svg><use href="#i-bolt"/></svg> MONITOR PETUGAS</div>
-            <h2>Giliran piket</h2>
+            <div class="eyebrow dark"><svg><use href="#i-bolt"/></svg> <span data-lb="nowEyebrow">MONITOR PETUGAS</span></div>
+            <h2 data-lb="nowTitle">Giliran piket</h2>
             <p class="section-sub">Ketuk ikon <span class="wa-inline"><svg><use href="#i-wa"/></svg></span> di samping nama untuk menghubungi petugas lewat WhatsApp.</p>
           </div>
           <div class="today-chip"><svg><use href="#i-cal"/></svg><span id="todayLabel">Memuat tanggal…</span></div>
@@ -132,7 +137,7 @@
               <img class="main-tech" id="currentImage" alt="Ilustrasi petugas pelayanan teknik mengenakan APD" />
             </div>
             <div class="crew-list" id="currentCrew"></div>
-            <div class="card-footer"><span>ULP GUNUNGSITOLI</span><span class="footer-dot"></span><span id="cardCounter">—</span></div>
+            <div class="card-footer"><span id="cardUnit">ULP GUNUNGSITOLI</span><span class="footer-dot"></span><span id="cardCounter">—</span></div>
           </article>
 
           <article class="shift-card neighbor next" id="nextCard" role="button" tabindex="0" aria-label="Tampilkan giliran berikutnya">
@@ -151,9 +156,9 @@
         <div class="period-notice" id="periodNotice" hidden></div>
 
         <div class="duty-panel" id="koordinator">
-          <div class="duty-head"><svg><use href="#i-shield"/></svg><div><b>Koordinator &amp; K3L</b><small id="dutyDate">—</small></div></div>
+          <div class="duty-head"><svg><use href="#i-shield"/></svg><div><b data-lb="dutyTitle">Koordinator &amp; K3L</b><small id="dutyDate">—</small></div></div>
           <div class="duty-list" id="dutyList"></div>
-          <div class="standby" id="standbyWrap"><span class="standby-label">Petugas standby</span><div id="standbyList" class="chips"></div></div>
+          <div class="standby" id="standbyWrap"><span class="standby-label" data-lb="standbyLabel">Petugas standby</span><div id="standbyList" class="chips"></div></div>
         </div>
       </div>
     </section>
@@ -163,9 +168,9 @@
       <div class="content">
         <div class="section-heading">
           <div>
-            <div class="eyebrow dark"><svg><use href="#i-cal"/></svg> SATU PERIODE, SEMUA AREA</div>
-            <h2>Jadwal harian</h2>
-            <p class="section-sub">Pilih tanggal untuk melihat seluruh area dan shift. Ketuk nama untuk melihat semua giliran petugas itu.</p>
+            <div class="eyebrow dark"><svg><use href="#i-cal"/></svg> <span data-lb="dayEyebrow">SATU PERIODE, SEMUA AREA</span></div>
+            <h2 data-lb="dayTitle">Jadwal harian</h2>
+            <p class="section-sub" data-lb="daySub">Pilih tanggal untuk melihat seluruh area dan shift. Ketuk nama untuk melihat semua giliran petugas itu.</p>
           </div>
           <div class="stats" id="stats"></div>
         </div>
@@ -210,9 +215,9 @@
       <div class="content">
         <div class="section-heading">
           <div>
-            <div class="eyebrow dark"><svg><use href="#i-users"/></svg> JADWAL PRIBADI</div>
-            <h2>Cari &amp; hubungi petugas</h2>
-            <p class="section-sub">Ketik nama petugas atau area untuk melihat semua gilirannya, lalu hubungi langsung lewat WhatsApp atau telepon.</p>
+            <div class="eyebrow dark"><svg><use href="#i-users"/></svg> <span data-lb="searchEyebrow">JADWAL PRIBADI</span></div>
+            <h2 data-lb="searchTitle">Cari &amp; hubungi petugas</h2>
+            <p class="section-sub" data-lb="searchSub">Ketik nama petugas atau area untuk melihat semua gilirannya, lalu hubungi langsung lewat WhatsApp atau telepon.</p>
           </div>
         </div>
 
@@ -232,11 +237,11 @@
 
     <section class="closing">
       <div class="content closing-inner">
-        <img src="assets/logo.svg?v=20261221b" alt="" class="closing-logo" width="96" height="96" />
+        <img data-logo src="assets/logo.svg?v=20261224c" alt="" class="closing-logo" width="96" height="96" />
         <div>
-          <div class="eyebrow dark"><svg><use href="#i-star"/></svg> SIAP MENJAGA</div>
-          <h2 id="closingTitle">Selamat Natal &amp; Tahun Baru.</h2>
-          <p>Terima kasih untuk seluruh petugas pelayanan teknik yang bersiaga, agar setiap rumah tetap terang saat berkumpul bersama keluarga.</p>
+          <div class="eyebrow dark"><svg><use href="#i-star"/></svg> <span data-lb="closingEyebrow">SIAP MENJAGA</span></div>
+          <h2 data-lb="closingTitle"></h2>
+          <p data-lb="closingText"></p>
         </div>
       </div>
     </section>
@@ -244,7 +249,7 @@
 
   <footer>
     <div class="footer-inner">
-      <a class="footer-brand" href="#atas"><img src="assets/logo.svg?v=20261221b" alt="" width="34" height="34" /><span><b>Piket Siaga Nataru</b><small id="footerOrg">Pelayanan Teknik · ULP Gunungsitoli</small></span></a>
+      <a class="footer-brand" href="#atas"><img data-logo src="assets/logo.svg?v=20261224c" alt="" width="34" height="34" /><span><b data-lb="eventName">Piket Siaga</b><small id="footerOrg">Pelayanan Teknik · ULP Gunungsitoli</small></span></a>
       <span id="footerPeriod">—</span>
       <span class="footer-right"><span id="footerUpdated"></span><a class="admin-link" href="admin.html"><svg><use href="#i-lock"/></svg>Admin</a></span>
     </div>
@@ -259,7 +264,6 @@
 
   <div id="printArea" class="print-area" aria-hidden="true"></div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script src="schedule.js?v=20261221b"></script>
-  <script src="app.js?v=20261221b"></script>
+  <script src="app.js?v=20261224c"></script>
 </body>
 </html>

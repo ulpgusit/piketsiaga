@@ -5,18 +5,18 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="robots" content="noindex, nofollow" />
   <meta name="theme-color" content="#102e37" />
-  <title>Admin · Piket Siaga Nataru</title>
-  <link rel="icon" href="favicon.svg?v=20261224b" type="image/svg+xml" />
+  <title>Admin · Piket Siaga</title>
+  <link rel="icon" id="favicon" href="favicon.svg?v=20261224c" type="image/svg+xml" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="admin.css?v=20261224b" />
+  <link rel="stylesheet" href="admin.css?v=20261224c" />
 </head>
 <body>
   <!-- ===== Gerbang PIN ===== -->
   <section class="gate" id="gate">
     <form class="gate-card" id="pinForm" autocomplete="off">
-      <img src="assets/logo.svg?v=20261224b" alt="" width="84" height="84" />
+      <img data-logo src="assets/logo.svg?v=20261224c" alt="" width="84" height="84" />
       <h1>Admin Jadwal Piket</h1>
       <p>Masukkan PIN 6 digit untuk mengelola jadwal.</p>
       <div class="pin-boxes" id="pinBoxes">
@@ -31,7 +31,7 @@
   <!-- ===== Aplikasi admin ===== -->
   <div class="app" id="app" hidden>
     <header class="a-top">
-      <a class="a-brand" href="./" title="Ke halaman publik"><img src="assets/logo.svg?v=20261224b" alt="" width="40" height="40" /><span><b>Admin Jadwal</b><small>Piket Siaga Nataru</small></span></a>
+      <a class="a-brand" href="./" title="Ke halaman publik"><img data-logo src="assets/logo.svg?v=20261224c" alt="" width="40" height="40" /><span><b>Admin Jadwal</b><small id="adminEvent">Piket Siaga</small></span></a>
       <div class="save-state" id="saveState"><span class="dot"></span><span id="saveText">Draf tersimpan</span></div>
       <div class="a-top-actions">
         <button class="btn publish-btn" id="quickPublish" type="button" title="Simpan perubahan dan perbarui situs di GitHub">Simpan &amp; terbitkan</button>
@@ -42,10 +42,11 @@
 
     <nav class="tabs" role="tablist">
       <button role="tab" class="tab active" data-tab="info">1 · Periode &amp; info</button>
-      <button role="tab" class="tab" data-tab="editor">2 · Editor jadwal</button>
-      <button role="tab" class="tab" data-tab="contacts">3 · Kontak petugas</button>
-      <button role="tab" class="tab" data-tab="import">4 · Impor Excel</button>
-      <button role="tab" class="tab" data-tab="publish">5 · Terbitkan <span class="badge" id="dirtyBadge" hidden>!</span></button>
+      <button role="tab" class="tab" data-tab="theme">2 · Tema &amp; label</button>
+      <button role="tab" class="tab" data-tab="editor">3 · Editor jadwal</button>
+      <button role="tab" class="tab" data-tab="contacts">4 · Kontak petugas</button>
+      <button role="tab" class="tab" data-tab="import">5 · Impor Excel</button>
+      <button role="tab" class="tab" data-tab="publish">6 · Terbitkan <span class="badge" id="dirtyBadge" hidden>!</span></button>
     </nav>
 
     <main class="a-main">
@@ -75,6 +76,21 @@
         </div>
       </section>
 
+      <!-- TEMA & LABEL -->
+      <section class="panel" data-panel="theme" hidden>
+        <div class="panel-head"><h2>Tema &amp; label</h2><p>Pilih tema acara, lalu sesuaikan tulisannya. Warna, logo, ikon, hiasan, hitung mundur, gambar yang dibagikan, dan hasil cetak ikut berubah.</p></div>
+        <div class="theme-grid" id="themeGrid" role="radiogroup" aria-label="Tema acara"></div>
+        <div class="card" id="eventCard">
+          <h3>Tanggal acara</h3>
+          <div class="event-row" id="eventRow"></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3>Label &amp; judul</h3><button class="btn soft sm" id="resetLabels" type="button">Kembalikan semua</button></div>
+          <p class="hint">Ketik langsung untuk mengubah. Kosongkan untuk kembali ke tulisan bawaan. Label acara disimpan terpisah untuk tiap tema, dan tahun di dalamnya ikut berganti sendiri pada acara berikutnya.</p>
+          <div id="labelForm"></div>
+        </div>
+      </section>
+
       <!-- EDITOR -->
       <section class="panel" data-panel="editor" hidden>
         <div class="panel-head row">
@@ -85,7 +101,7 @@
         <div class="checks" id="checks"></div>
 
         <div class="card">
-          <div class="card-head"><h3>Koordinator &amp; K3L</h3><button class="btn soft sm" id="addCoord" type="button">+ Tambah</button></div>
+          <div class="card-head"><h3 id="coordTitle">Koordinator &amp; K3L</h3><button class="btn soft sm" id="addCoord" type="button">+ Tambah</button></div>
           <div class="table-scroll"><table class="grid coord-grid" id="coordGrid"></table></div>
         </div>
 
@@ -132,7 +148,7 @@
             <b>Pilih atau seret berkas .xlsx ke sini</b>
             <span>Data dibaca di peramban ini saja, tidak dikirim ke mana pun.</span>
           </label>
-          <p class="hint">Belum punya format? <a href="assets/template-jadwal-piket.xlsx" download>Unduh contoh/template Excel</a> (jadwal Nataru 2026/2027), ubah isinya, lalu impor kembali.</p>
+          <p class="hint">Belum punya format? <a href="assets/template-jadwal-piket.xlsx" download>Unduh contoh/template Excel</a>, ubah isinya, lalu impor kembali.</p>
         </div>
         <div id="importResult"></div>
       </section>
@@ -223,9 +239,10 @@
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script src="schedule.js?v=20261224b"></script>
-  <script src="xlsx-import.js?v=20261224b"></script>
-  <script src="qr.js?v=20261224b"></script>
-  <script src="admin.js?v=20261224b"></script>
+  <script src="schedule.js?v=20261224c"></script>
+  <script src="themes.js?v=20261224c"></script>
+  <script src="xlsx-import.js?v=20261224c"></script>
+  <script src="qr.js?v=20261224c"></script>
+  <script src="admin.js?v=20261224c"></script>
 </body>
 </html>
