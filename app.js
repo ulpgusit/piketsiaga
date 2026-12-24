@@ -147,8 +147,10 @@
   function countdownState(n) {
     for (const ev of T.events) {
       const start = at(ev.date);
-      if (n < start) return { label: ev.label, target: start };
-      if (n < start.getTime() + ev.days * DAY) return { label: 'Hari ini', message: ev.message, sub: ev.sub };
+      // before/after: ucapan tampil sejak H-before sampai H+after
+      const from = start.getTime() - (ev.before || 0) * DAY, dayEnd = start.getTime() + DAY, until = dayEnd + (ev.after || 0) * DAY;
+      if (n < from) return { label: ev.label, target: start };
+      if (n < until) return { label: n < start ? `${ev.label}: ${dur(start - n)} lagi` : n < dayEnd ? 'Hari ini' : ev.afterLabel, message: ev.message, sub: ev.sub };
     }
     if (n < periodEnd) return { label: 'Periode siaga berakhir dalam', target: periodEnd };
     return { label: 'Periode siaga', message: L.doneText, sub: 'Terima kasih atas dedikasi seluruh petugas.' };

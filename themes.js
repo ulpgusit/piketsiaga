@@ -135,8 +135,8 @@ window.PiketTheme = (() => {
           vars: { tahun: y, tahun2: y + 1 }, mainDate: `${y}-12-25`, period: [`${y}-12-18`, `${y + 1}-01-08`],
           tags: iso => ({ '12-24': 'Malam Natal', '12-25': 'Natal', '12-31': 'Malam Tahun Baru', '01-01': 'Tahun Baru' }[iso.slice(5)] || ''),
           events: [
-            { date: `${y}-12-25`, days: 1, label: `Menuju Natal ${y}`, message: `Selamat Hari Natal ${y}!`, sub: 'Damai Natal untuk seluruh petugas yang bersiaga.' },
-            { date: `${y + 1}-01-01`, days: 1, label: `Menuju Tahun Baru ${y + 1}`, message: `Selamat Tahun Baru ${y + 1}!`, sub: 'Terima kasih telah menjaga terang di pergantian tahun.' }
+            { date: `${y}-12-25`, before: 1, after: 1, afterLabel: `Hari kedua Natal ${y}`, label: `Menuju Natal ${y}`, message: `Selamat Hari Natal ${y}!`, sub: 'Damai Natal untuk seluruh petugas yang bersiaga.' },
+            { date: `${y + 1}-01-01`, label: `Menuju Tahun Baru ${y + 1}`, message: `Selamat Tahun Baru ${y + 1}!`, sub: 'Terima kasih telah menjaga terang di pergantian tahun.' }
           ]
         };
       }
@@ -161,7 +161,7 @@ window.PiketTheme = (() => {
         return {
           vars: { tahun: Number(d.slice(0, 4)), hijriah: h }, mainDate: d, period: [addDays(d, -7), addDays(d, 7)],
           tags: iso => tag[iso] || '',
-          events: [{ date: d, days: 2, label: `Menuju Idul Fitri ${h} H`, message: `Selamat Idul Fitri ${h} H!`, sub: 'Mohon maaf lahir dan batin.' }]
+          events: [{ date: d, before: 1, after: 1, afterLabel: `Hari kedua Idul Fitri ${h} H`, label: `Menuju Idul Fitri ${h} H`, message: `Selamat Idul Fitri ${h} H!`, sub: 'Mohon maaf lahir dan batin.' }]
         };
       },
       decor: {
