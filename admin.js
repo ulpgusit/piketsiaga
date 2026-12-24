@@ -79,6 +79,10 @@
     const lb = {};
     Object.entries(d.labels && typeof d.labels === 'object' ? d.labels : {}).forEach(([g, o]) => { const c = {}; Object.entries(o || {}).forEach(([k, v]) => { if (String(v).trim()) c[k] = String(v); }); if (Object.keys(c).length) lb[g] = c; });
     d.labels = lb;
+    const seen = new Set();
+    d.archives = (Array.isArray(d.archives) ? d.archives : []).filter(a => a && Array.isArray(a.dates) && a.dates.length).map(a => {
+      const x = normalize(clone(a)); delete x.contacts; delete x.archives; x.id = `${x.start}_${x.end}`; return x;
+    }).filter(a => !seen.has(a.id) && seen.add(a.id)).sort((a, b) => (a.start < b.start ? 1 : -1));
     return d;
   }
   const canon = v => Array.isArray(v) ? v.map(canon) : v && typeof v === 'object' ? Object.keys(v).sort().reduce((o, k) => (o[k] = canon(v[k]), o), {}) : v;
@@ -119,6 +123,7 @@
     if (k) parts.push(`${k} perubahan kontak`);
     if (L.theme !== draft.theme) parts.push(`tema ${window.PiketTheme.THEMES[draft.theme].name}`);
     if (!same(L.labels, draft.labels)) parts.push('perubahan label');
+    if (!same(L.archives, draft.archives)) parts.push('perubahan arsip');
     if (!same(L.coordinators, draft.coordinators)) parts.push('perubahan koordinator');
     return parts.join(', ') || 'perubahan info jadwal';
   }
@@ -153,7 +158,7 @@
     $('fUnit').value = draft.unit; $('fOrg').value = draft.org; $('fStandby').value = draft.standby;
     $('periodInfo').innerHTML = `Periode: <b>${fmt(draft.start, { day: 'numeric', month: 'long', year: 'numeric' })} – ${fmt(draft.end, { day: 'numeric', month: 'long', year: 'numeric' })}</b> · ${draft.dates.length} hari · ${draft.areas.length} area`;
     $('shiftGrid').innerHTML = draft.shifts.map((s, i) => `<div class="shift-item"><b>${esc(s.name)}</b><div class="times"><input type="time" data-shift="${i}" data-k="start" value="${esc(s.start)}" aria-label="Mulai ${esc(s.name)}" /><span>–</span><input type="time" data-shift="${i}" data-k="end" value="${esc(s.end)}" aria-label="Selesai ${esc(s.name)}" /></div></div>`).join('');
-    renderSigs();
+    renderSigs(); renderArchives();
   }
   function renderSigs() {
     $('sigList').innerHTML = draft.signatories.map((s, i) => `<div class="sig-row"><input data-sig="${i}" data-k="label" value="${esc(s.label)}" placeholder="Diketahui oleh" /><input data-sig="${i}" data-k="role" value="${esc(s.role)}" placeholder="Jabatan" /><input data-sig="${i}" data-k="name" value="${esc(s.name)}" placeholder="Nama" /><button type="button" class="x-btn" data-delsig="${i}" title="Hapus">×</button></div>`).join('') || '<p class="hint">Belum ada penandatangan.</p>';
@@ -162,15 +167,65 @@
     if (!s || !e || e < s) { toast('Tanggal selesai harus sama atau setelah tanggal mulai.'); renderInfo(); return; }
     const nd = rangeDates(s, e);
     if (nd.length > 62) { toast('Periode maksimal 62 hari.'); renderInfo(); return; }
-    const od = draft.dates;
+    const od = draft.dates, gone = countNames(draft, d => !nd.includes(d));
+    let stored = false;
+    if (gone && !countNames(draft, d => nd.includes(d))) stored = archivePeriod(draft);
+    else if (gone && !confirm(`${gone} giliran yang sudah terisi berada di luar periode baru dan akan dihapus dari draf. Lanjutkan?`)) { renderInfo(); return; }
     const remap = (arr, fill) => nd.map(d => { const i = od.indexOf(d); return i >= 0 ? arr[i] : fill; });
     draft.areas.forEach(a => draft.shifts.forEach(sh => a.shifts[sh.name] = remap(a.shifts[sh.name], '')));
     draft.coordinators.forEach(c => { const all = c.days.every(Boolean); c.days = remap(c.days, all ? 1 : 0); });
     draft.dates = nd; draft.start = nd[0]; draft.end = nd[nd.length - 1];
     const kept = nd.filter(d => od.includes(d)).length;
-    toast(kept ? `Periode diubah. ${kept} tanggal lama dipertahankan.` : 'Periode baru dibuat dengan tabel kosong. Isi lewat editor atau impor Excel.');
+    toast(stored ? 'Periode baru dibuat. Jadwal lama tersimpan di Arsip periode.' : kept ? `Periode diubah. ${kept} tanggal lama dipertahankan.` : 'Periode baru dibuat dengan tabel kosong. Isi lewat editor atau impor Excel.');
     save(); renderInfo();
   }
+  /* =================== Arsip periode =================== */
+  const countNames = (d, ok = () => true) => d.areas.reduce((s, a) => s + Object.values(a.shifts).reduce((x, arr) => x + arr.filter((v, i) => v && ok(d.dates[i])).length, 0), 0);
+  // Tema periode itu sendiri: admin bisa saja sudah memilih tema acara berikutnya sebelum periode lama diarsipkan.
+  function themeOfPeriod(d) {
+    const P = window.PiketTheme, fits = id => d.dates.includes(P.resolve(d, id).mainDate), own = P.idOf(d);
+    if (fits(own)) return own;
+    if (LIVE && LIVE.dates && LIVE.dates.join() === d.dates.join()) return P.idOf(LIVE);
+    return Object.keys(P.THEMES).find(fits) || own;
+  }
+  function archivePeriod(src) {
+    if (!countNames(src)) return false;
+    const a = clone(src); a.theme = themeOfPeriod(src); a.id = `${a.dates[0]}_${a.dates[a.dates.length - 1]}`;
+    draft.archives = normalize({ ...clone(src), archives: [a, ...draft.archives.filter(x => x.id !== a.id)] }).archives;
+    return true;
+  }
+  const stashIfReplaced = dates => !draft.dates.some(d => dates.includes(d)) && archivePeriod(draft);
+  const spanText = a => `${fmt(a.start, { day: 'numeric', month: 'long', year: 'numeric' })} – ${fmt(a.end, { day: 'numeric', month: 'long', year: 'numeric' })}`;
+  const liveMissing = () => {
+    if (!LIVE || !Array.isArray(LIVE.dates) || !LIVE.dates.length) return null;
+    const L = normalize(clone(LIVE));
+    return countNames(L) && !L.dates.some(d => draft.dates.includes(d)) && !draft.archives.some(a => a.id === `${L.start}_${L.end}`) ? L : null;
+  };
+  function renderArchives() {
+    const miss = liveMissing(), today = todayIso();
+    $('archiveAdmin').innerHTML = (miss ? `<div class="check-item warn period-tip"><span>⚠ Jadwal yang sedang tayang (<b>${spanText(miss)}</b>) belum ada di arsip dan akan hilang dari situs saat draf ini diterbitkan.</span><button type="button" class="btn soft sm" data-arc="live">Simpan ke arsip</button></div>` : '')
+      + (draft.archives.map((a, i) => {
+        const A = window.PiketTheme.resolve(a), st = a.end < today ? 'Selesai' : a.start > today ? 'Belum mulai, belum tampil untuk pengunjung' : 'Masih berlangsung';
+        return `<div class="arc-row"><img src="${A.logo}" alt="" width="44" height="44" /><div class="arc-info"><b>${esc(A.labels.eventName)}</b><small>${spanText(a)} · ${countNames(a)} giliran · ${st}</small></div><div class="row-gap wrap"><a class="btn soft sm" href="index.html?pratinjau=1&amp;arsip=${a.id}" target="_blank" rel="noopener">Lihat</a><button type="button" class="btn soft sm" data-arc="xlsx" data-i="${i}">Unduh Excel</button><button type="button" class="btn soft sm" data-arc="use" data-i="${i}">Jadikan jadwal aktif</button><button type="button" class="x-btn" data-arc="del" data-i="${i}" title="Hapus arsip" aria-label="Hapus arsip">×</button></div></div>`;
+      }).join('') || (miss ? '' : '<p>Belum ada arsip.</p>'));
+  }
+  $('archiveAdmin').addEventListener('click', e => {
+    const b = e.target.closest('[data-arc]'); if (!b) return;
+    const act = b.dataset.arc, a = draft.archives[b.dataset.i];
+    if (act === 'live') { const L = liveMissing(); if (L && archivePeriod(L)) { save(true); renderArchives(); toast('Jadwal yang sedang tayang disimpan ke arsip.'); } return; }
+    if (!a) return;
+    if (act === 'xlsx') { saveXlsx({ ...clone(a), contacts: draft.contacts }); return; }
+    if (act === 'del') {
+      if (!confirm(`Hapus arsip ${spanText(a)}?\n\nSetelah diterbitkan, jadwal ini tidak bisa dibuka lagi dari situs. Unduh Excel dulu bila masih diperlukan.`)) return;
+      draft.archives.splice(b.dataset.i, 1); save(true); renderArchives(); toast('Arsip dihapus dari draf.'); return;
+    }
+    if (!confirm(`Jadikan ${spanText(a)} sebagai jadwal aktif?\n\nJadwal di draf sekarang (${spanText(draft)}) dipindahkan ke arsip${countNames(draft) ? '' : ' bila sudah ada nama petugasnya; saat ini masih kosong, jadi tidak disimpan'}.`)) return;
+    archivePeriod(draft);
+    const { id, ...rest } = clone(a);
+    draft = normalize({ ...draft, ...rest, labels: { ...rest.labels, ...draft.labels }, archives: draft.archives.filter(x => x.id !== id) });
+    save(true); renderInfo(); toast('Arsip dijadikan jadwal aktif di draf. Terbitkan bila ingin menayangkannya.');
+  });
+
   $('fStart').addEventListener('change', () => changePeriod($('fStart').value, $('fEnd').value));
   $('fEnd').addEventListener('change', () => changePeriod($('fStart').value, $('fEnd').value));
   [['fUnit', 'unit'], ['fOrg', 'org'], ['fStandby', 'standby']].forEach(([id, k]) => $(id).addEventListener('input', () => { draft[k] = $(id).value; save(); }));
@@ -200,7 +255,7 @@
       ? `<label class="field"><span>Hari pertama Idul Fitri (1 Syawal)</span><input type="date" id="fEvent" value="${esc(T.mainDate)}" /></label><p class="hint">${T.mainDate === '2027-03-10' ? 'Tanggal 10 Maret 2027 mengikuti SKB 3 Menteri. ' : 'Tanggal ini perkiraan kalender atau isian Anda. '}Sesuaikan bila sidang isbat menetapkan tanggal lain. Dipakai untuk hitung mundur, tanda Malam Takbiran, dan ucapan.</p>`
       : `<p>Hitung mundur memakai Natal <b>25 Desember ${T.vars.tahun}</b> dan Tahun Baru <b>1 Januari ${T.vars.tahun2}</b>.</p>`)
       + (inside ? `<div class="check-item ok"><span>✓ Periode jadwal (${longDate(draft.start)} – ${longDate(draft.end)}) sudah mencakup hari acara.</span></div>`
-        : `<div class="check-item warn period-tip"><span>⚠ Periode jadwal masih <b>${longDate(draft.start)} – ${longDate(draft.end)}</b>, belum mencakup hari acara. Saat acara ini mulai disiapkan, buat periode baru. Area, koordinator, dan kontak tetap; nama petugas dikosongkan untuk diisi ulang.</span><button type="button" class="btn soft sm" id="usePeriod" data-s="${s}" data-e="${e}">Buat periode ${fmt(s, { day: 'numeric', month: 'short' })} – ${longDate(e)}</button></div>`);
+        : `<div class="check-item warn period-tip"><span>⚠ Periode jadwal masih <b>${longDate(draft.start)} – ${longDate(draft.end)}</b>, belum mencakup hari acara. Saat acara ini mulai disiapkan, buat periode baru. Jadwal lama otomatis masuk arsip; area, koordinator, dan kontak tetap dipakai.</span><button type="button" class="btn soft sm" id="usePeriod" data-s="${s}" data-e="${e}">Buat periode ${fmt(s, { day: 'numeric', month: 'short' })} – ${longDate(e)}</button></div>`);
     renderLabels();
   }
   const groupOf = k => (k in PT.COMMON ? 'umum' : draft.theme);
@@ -224,7 +279,7 @@
   });
   $('eventRow').addEventListener('click', e => {
     const b = e.target.closest('#usePeriod'); if (!b) return;
-    if (!confirm(`Buat periode ${longDate(b.dataset.s)} – ${longDate(b.dataset.e)}?\n\nNama petugas pada tanggal lama akan dikosongkan dari draf. Cadangan jadwal lama diunduh otomatis lebih dulu.`)) return;
+    if (!confirm(`Buat periode ${longDate(b.dataset.s)} – ${longDate(b.dataset.e)}?\n\nJadwal lama disimpan di Arsip periode, lalu tabel periode baru dibuka kosong. File cadangan juga diunduh otomatis.`)) return;
     download(`cadangan-jadwal-${draft.start}.json`, JSON.stringify(draft, null, 1), 'application/json');
     changePeriod(b.dataset.s, b.dataset.e); renderTheme();
   });
@@ -571,7 +626,7 @@
   }
   function applyImport() {
     if (!imported) return;
-    const r = imported;
+    const r = imported, stored = stashIfReplaced(r.dates);
     const next = clone(draft);
     next.dates = r.dates; next.start = r.dates[0]; next.end = r.dates[r.dates.length - 1];
     next.areas = r.areas;
@@ -584,7 +639,7 @@
     save(true); renderInfo(); view = 'matrix';
     $('viewSeg').querySelectorAll('button').forEach(x => x.classList.toggle('active', x.dataset.view === 'matrix'));
     showTab('editor');
-    toast('Data Excel dimuat ke draf. Periksa, lalu terbitkan.');
+    toast(stored ? 'Data Excel dimuat. Jadwal lama tersimpan di Arsip periode.' : 'Data Excel dimuat ke draf. Periksa, lalu terbitkan.');
   }
 
   /* =================== Terbitkan =================== */
@@ -598,14 +653,14 @@
   }
   $('dlJs').addEventListener('click', () => { download('schedule.js', buildJs(), 'text/javascript'); toast('schedule.js diunduh. Ganti file lama di folder situs.'); });
   /* Ekspor Excel: format sama dengan template (bisa diimpor kembali) + sheet Kontak */
-  function buildXlsx() {
-    const X = window.PiketXlsx, d = draft, n = d.dates.length, C0 = 3; // A no, B area/nama, C shift, D.. tanggal
+  function buildXlsx(d = draft) {
+    const X = window.PiketXlsx, n = d.dates.length, C0 = 3; // A no, B area/nama, C shift, D.. tanggal
     const serial = s => Date.parse(s + 'T00:00:00Z') / 864e5 + 25569;
     const long = s => new Date(s + 'T00:00:00Z').toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric', timeZone: 'UTC' }).toUpperCase();
     const rows = [], merges = [], blank = () => Array(C0 + n).fill(null);
     const add = r => { rows.push(r); return rows.length; };
     const cell = (v, s) => ({ v, s });
-    add([null, cell(theme().labels.printTitle.toUpperCase(), 2)]);
+    add([null, cell(window.PiketTheme.resolve(d).labels.printTitle.toUpperCase(), 2)]);
     add([null, cell(`${long(d.dates[0])} - ${long(d.dates[n - 1])}`, 1)]);
     add([null, cell(d.org || '', 1)]);
     add([null, cell(d.unit || '', 1)]);
@@ -654,19 +709,20 @@
     const kontak = { name: 'Kontak', rows: crow, cols: [5, 38, 18, 28], freeze: { x: 0, y: 1 } };
     return X.writeWorkbook([jadwal, kontak]);
   }
-  $('dlXlsx').addEventListener('click', () => {
-    const blob = buildXlsx(), url = URL.createObjectURL(blob), a = document.createElement('a');
-    a.href = url; a.download = `jadwal-piket-siaga-${draft.dates[0]}.xlsx`; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1500);
+  function saveXlsx(d) {
+    const blob = buildXlsx(d), url = URL.createObjectURL(blob), a = document.createElement('a');
+    a.href = url; a.download = `jadwal-piket-siaga-${d.dates[0]}.xlsx`; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1500);
     toast('Excel diunduh: sheet Jadwal Piket + Kontak. Bisa diedit lalu diimpor kembali.');
-  });
+  }
+  $('dlXlsx').addEventListener('click', () => saveXlsx(draft));
   $('dlJson').addEventListener('click', () => download(`cadangan-jadwal-${todayIso()}.json`, JSON.stringify(draft, null, 1), 'application/json'));
   $('jsonInput').addEventListener('change', async e => {
     const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-    try { const d = JSON.parse(await f.text()); if (!Array.isArray(d.dates)) throw new Error(); draft = normalize(d); save(true); renderInfo(); renderEditor(); toast('Cadangan dimuat ke draf.'); }
+    try { const d = JSON.parse(await f.text()); if (!Array.isArray(d.dates) || !d.dates.length) throw new Error(); stashIfReplaced(d.dates); const own = `${d.dates[0]}_${d.dates[d.dates.length - 1]}`; d.archives = [...(d.archives || []), ...draft.archives]; draft = normalize(d); draft.archives = draft.archives.filter(a => a.id !== own); save(true); renderInfo(); renderEditor(); toast('Cadangan dimuat ke draf.'); }
     catch (err) { toast('Berkas cadangan tidak valid.'); }
   });
   $('resetDraft').addEventListener('click', () => {
-    if (!confirm('Buang semua perubahan draf dan kembali ke data yang sedang tayang?')) return;
+    if (!confirm('Buang semua perubahan draf (termasuk arsip yang belum diterbitkan) dan kembali ke data yang sedang tayang?')) return;
     draft = normalize(clone(LIVE || blank())); save(true); renderInfo(); renderEditor(); toast('Draf dikembalikan ke data yang tayang.');
   });
 

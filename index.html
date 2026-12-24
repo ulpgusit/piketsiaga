@@ -6,16 +6,16 @@
   <meta name="theme-color" content="#102e37" />
   <meta name="description" content="Jadwal Piket Siaga Pelayanan Teknik ULP Gunungsitoli: siapa yang berjaga sekarang, jadwal harian, dan pencarian petugas." />
   <title>Piket Siaga · ULP Gunungsitoli</title>
-  <link rel="icon" id="favicon" href="favicon.svg?v=20261224c" type="image/svg+xml" />
-  <link rel="apple-touch-icon" href="assets/logo.svg?v=20261224c" />
+  <link rel="icon" id="favicon" href="favicon.svg?v=20261224d" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="assets/logo.svg?v=20261224d" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=20261224c" />
-  <link rel="stylesheet" href="tema-idulfitri.css?v=20261224c" />
+  <link rel="stylesheet" href="style.css?v=20261224d" />
+  <link rel="stylesheet" href="tema-idulfitri.css?v=20261224d" />
   <!-- Dimuat di awal supaya tema yang dipilih admin langsung tampil tanpa kedip -->
-  <script src="schedule.js?v=20261224c"></script>
-  <script src="themes.js?v=20261224c"></script>
+  <script src="schedule.js?v=20261224d"></script>
+  <script src="themes.js?v=20261224d"></script>
   <script>(() => { const p = PiketTheme.pick(); document.documentElement.dataset.theme = PiketTheme.idOf(p.data, p.theme); })();</script>
 </head>
 <body>
@@ -43,10 +43,12 @@
     <b>Mode pratinjau draf.</b> Data ini hanya tampil di perangkat Anda dan belum diterbitkan. <a href="./">Keluar pratinjau</a>
   </div>
 
+  <div class="preview-banner archive-banner" id="archiveBanner" hidden></div>
+
   <header class="topbar" id="topbar">
     <div class="topbar-inner">
       <a class="brand" href="#atas" aria-label="Ke atas halaman">
-        <img data-logo src="assets/logo.svg?v=20261224c" alt="" class="brand-mark" width="46" height="46" />
+        <img data-logo src="assets/logo.svg?v=20261224d" alt="" class="brand-mark" width="46" height="46" />
         <span><b data-lb="eventName">Piket Siaga</b><small id="brandUnit">ULP Gunungsitoli · UP3 Nias</small></span>
       </a>
       <nav class="main-nav" aria-label="Navigasi utama">
@@ -88,7 +90,7 @@
           <div class="art-ring ring-one"></div>
           <div class="art-ring ring-two"></div>
           <img src="assets/teknisi-ceria.png" alt="" width="395" height="1312" />
-          <div class="art-tag"><img data-logo src="assets/logo.svg?v=20261224c" alt="" width="26" height="26" /> <span><span data-lb="artTag1">SIAGA BERSAMA</span><br /><small data-lb="artTag2"></small></span></div>
+          <div class="art-tag"><img data-logo src="assets/logo.svg?v=20261224d" alt="" width="26" height="26" /> <span><span data-lb="artTag1">SIAGA BERSAMA</span><br /><small data-lb="artTag2"></small></span></div>
         </div>
       </div>
       <div class="hero-bottom"><div class="ticker"><span data-lb="team">Pelayanan Teknik</span><i>✦</i><span data-lb="motto">CEPAT · AMAN · ANDAL</span><i>✦</i><span data-lb="greeting"></span></div></div>
@@ -207,6 +209,7 @@
           </div>
           <div class="day-foot" id="dayFoot"></div>
         </div>
+        <div class="archive-box" id="archiveBox" hidden><h3>Arsip jadwal</h3><div class="archive-list" id="archiveList"></div></div>
       </div>
     </section>
 
@@ -237,7 +240,7 @@
 
     <section class="closing">
       <div class="content closing-inner">
-        <img data-logo src="assets/logo.svg?v=20261224c" alt="" class="closing-logo" width="96" height="96" />
+        <img data-logo src="assets/logo.svg?v=20261224d" alt="" class="closing-logo" width="96" height="96" />
         <div>
           <div class="eyebrow dark"><svg><use href="#i-star"/></svg> <span data-lb="closingEyebrow">SIAP MENJAGA</span></div>
           <h2 data-lb="closingTitle"></h2>
@@ -249,7 +252,7 @@
 
   <footer>
     <div class="footer-inner">
-      <a class="footer-brand" href="#atas"><img data-logo src="assets/logo.svg?v=20261224c" alt="" width="34" height="34" /><span><b data-lb="eventName">Piket Siaga</b><small id="footerOrg">Pelayanan Teknik · ULP Gunungsitoli</small></span></a>
+      <a class="footer-brand" href="#atas"><img data-logo src="assets/logo.svg?v=20261224d" alt="" width="34" height="34" /><span><b data-lb="eventName">Piket Siaga</b><small id="footerOrg">Pelayanan Teknik · ULP Gunungsitoli</small></span></a>
       <span id="footerPeriod">—</span>
       <span class="footer-right"><span id="footerUpdated"></span><a class="admin-link" href="admin.html"><svg><use href="#i-lock"/></svg>Admin</a></span>
     </div>
@@ -264,6 +267,6 @@
 
   <div id="printArea" class="print-area" aria-hidden="true"></div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script src="app.js?v=20261224c"></script>
+  <script src="app.js?v=20261224d"></script>
 </body>
 </html>

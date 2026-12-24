@@ -40,6 +40,9 @@ Draf tersimpan otomatis di peramban (localStorage) sampai diterbitkan.
 ## Tema & label
 Tab **Tema & label** di admin: pilih tema, atur tanggal 1 Syawal, dan ubah judul atau label (termasuk jabatan koordinator). Pilihan tersimpan di `schedule.js` (`theme`, `eventDate`, `labels`). Contoh tampilan tanpa menerbitkan: `index.html?tema=idulfitri`.
 
+## Arsip periode
+Saat periode baru dibuat (atau Excel dengan tanggal yang sama sekali baru diimpor), jadwal lama masuk `archives` di `schedule.js`. Kelola di admin, tab **Periode & info** → **Arsip periode**: lihat, unduh Excel, jadikan aktif lagi, atau hapus. Pengunjung membukanya dari bagian Jadwal harian, atau lewat `index.html?arsip=2026-12-18_2027-01-08`. Nomor kontak tidak ditampilkan di arsip.
+
 ## Mengganti PIN
 PIN tidak disimpan sebagai teks, melainkan hash SHA-256 dari `piket-siaga:<PIN>` di `admin.js` (konstanta `PIN_HASH`). Untuk PIN baru, jalankan di PowerShell lalu salin hasilnya ke `PIN_HASH`:
 

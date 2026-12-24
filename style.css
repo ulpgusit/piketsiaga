@@ -28,6 +28,14 @@ img{max-width:100%}
 
 /* ---------- Preview banner ---------- */
 .preview-banner{position:relative;z-index:60;background:var(--red);color:#fff;text-align:center;padding:10px 16px;font-size:15px}
+.archive-banner{background:var(--ink2)}
+.archive-box{margin-top:28px}
+.archive-box h3{font-size:20px;margin:0 0 12px}
+.archive-list{display:flex;flex-wrap:wrap;gap:12px}
+.archive-list a{display:flex;align-items:center;gap:12px;padding:12px 18px 12px 14px;background:#fff;border:1px solid var(--line);border-radius:14px;color:var(--ink)}
+.archive-list a:hover{border-color:var(--pine)}
+.archive-list b{display:block;font-size:16px}
+.archive-list small{display:block;font-size:14px;color:var(--muted)}
 .preview-banner a{text-decoration:underline;margin-left:8px;font-weight:700}
 
 /* ---------- Top bar ---------- */

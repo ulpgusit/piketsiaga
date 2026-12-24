@@ -193,7 +193,10 @@ window.PiketTheme = (() => {
     if (params.has('pratinjau')) {
       try { const d = JSON.parse(localStorage.getItem('piketDraft') || 'null'); if (d && Array.isArray(d.dates) && d.dates.length) { data = d; draft = true; } } catch (e) { /* abaikan */ }
     }
-    return { data, draft, theme: params.get('tema') };
+    // Arsip periode lama: ?arsip=2026-12-18_2027-01-08
+    const all = (data && data.archives) || [], arsip = all.find(a => a.id === params.get('arsip')) || null;
+    if (arsip) data = { ...arsip, contacts: {}, archives: [] };
+    return { data, draft, arsip, theme: params.get('tema') };
   }
   return { THEMES, FIELDS, COMMON, resolve, pick, idOf, addDays };
 })();

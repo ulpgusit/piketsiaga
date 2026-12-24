@@ -10,6 +10,7 @@
   /* ---------- Data ---------- */
   const picked = window.PiketTheme.pick(), data = picked.data;
   if (picked.draft) $('previewBanner').hidden = false;
+  const home = picked.draft ? 'index.html?pratinjau=1' : './';
   if (!data || !Array.isArray(data.dates) || !data.dates.length) {
     document.querySelector('main').innerHTML = '<div class="content" style="padding:80px 0"><h2>Data jadwal belum tersedia.</h2><p>Buka halaman admin untuk mengisi jadwal.</p></div>';
     return;
@@ -105,6 +106,22 @@
   $('stats').innerHTML = [[dates.length, 'hari'], [areas.length, 'area'], [people.size, 'petugas'], [entries.length, 'giliran']]
     .map(([n, l]) => `<div class="stat"><b>${n}</b><span>${l}</span></div>`).join('');
 
+  /* ---------- Arsip periode ---------- */
+  const spanOf = d => `${fmtD(d.dates[0], { day: 'numeric', month: 'short', year: 'numeric' })} – ${fmtD(d.dates[d.dates.length - 1], { day: 'numeric', month: 'short', year: 'numeric' })}`;
+  if (picked.arsip) {
+    $('archiveBanner').hidden = false;
+    $('archiveBanner').innerHTML = `<b>Arsip: ${esc(L.eventName)}</b> (${esc(spanOf(data))}). Ini jadwal lama. <a href="${home}">Ke jadwal sekarang</a>`;
+    document.querySelector('.wa-inline').closest('p').textContent = 'Jadwal yang tersimpan sebagai arsip. Tombol hubungi tidak ditampilkan.';
+    $('hidePast').checked = false; $('hidePast').closest('label').hidden = true;
+  } else {
+    const olds = (data.archives || []).filter(a => a.dates[0] <= isoOf(now()));
+    $('archiveBox').hidden = !olds.length;
+    $('archiveList').innerHTML = olds.map(a => {
+      const A = window.PiketTheme.resolve(a);
+      return `<a href="index.html?${picked.draft ? 'pratinjau=1&amp;' : ''}arsip=${encodeURIComponent(a.id)}"><img src="${A.logo + VER}" alt="" width="34" height="34" /><span><b>${esc(A.labels.eventName)}</b><small>${esc(spanOf(a))}</small></span></a>`;
+    }).join('');
+  }
+
   /* ---------- Toast & clipboard ---------- */
   let toastTimer;
   function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2800); }
@@ -119,7 +136,7 @@
   function baseSlotIndex(n) {
     const a = findActive(n); if (a >= 0) return a;
     if (n < periodStart) return 0;
-    if (n >= periodEnd) return slots.length - 1;
+    if (n >= periodEnd) return picked.arsip ? 0 : slots.length - 1;
     const up = slots.findIndex(s => s.start > n); return up >= 0 ? up : slots.length - 1;
   }
   let activeIdx = findActive(now());
@@ -325,7 +342,7 @@
 
   /* ---------- Jadwal harian ---------- */
   const clampDi = di => Math.max(0, Math.min(dates.length - 1, di));
-  function defaultDi() { const t = todayIso(); const i = dates.indexOf(t); return i >= 0 ? i : t < dates[0] ? 0 : dates.length - 1; }
+  function defaultDi() { const t = todayIso(); const i = dates.indexOf(t); return i >= 0 ? i : t < dates[0] || picked.arsip ? 0 : dates.length - 1; }
   let selDi = defaultDi();
   function renderDateStrip() {
     const t = todayIso();

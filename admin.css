@@ -237,3 +237,9 @@ tr.area-end td{border-bottom:2px solid #c9d6cb}
 .label-grid .wide{grid-column:1/-1}
 .label-grid textarea{width:100%;font:inherit;padding:10px 12px;border:1.5px solid #d4ddd4;border-radius:10px;background:#fbfcf9;resize:vertical}
 .label-grid .changed input,.label-grid .changed textarea{border-color:var(--pine);background:var(--pine2)}
+
+/* Arsip periode */
+.arc-row{display:flex;flex-wrap:wrap;align-items:center;gap:12px 14px;padding:14px 0;border-top:1px solid var(--line2)}
+.arc-info{flex:1 1 240px;min-width:0}
+.arc-info b{display:block;font-size:16.5px}
+.arc-info small{display:block;color:var(--muted);font-size:14.5px;margin-top:2px}
