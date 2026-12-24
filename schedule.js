@@ -50,7 +50,7 @@ window.PIKET_DATA = {
  ],
  "coordinators": [
   {
-   "role": "Piket Koordinator Zona",
+   "role": "Koordinator Yantek",
    "name": "Friaman Gea",
    "days": [
     1,
@@ -78,7 +78,7 @@ window.PIKET_DATA = {
    ]
   },
   {
-   "role": "Piket Koordinator",
+   "role": "Koordinator Yantek",
    "name": "Amonita Zebua",
    "days": [
     1,
@@ -106,7 +106,7 @@ window.PIKET_DATA = {
    ]
   },
   {
-   "role": "K3L",
+   "role": "K3 Yantek",
    "name": "Rahmat Oktavianus Lase",
    "days": [
     1,
@@ -925,12 +925,12 @@ window.PIKET_DATA = {
   },
   {
    "label": "Dibuat oleh",
-   "role": "Koordinator Piket",
+   "role": "Koordinator Yantek",
    "name": "Friaman Gea"
   },
   {
    "label": "Dibuat oleh",
-   "role": "Koordinator Piket",
+   "role": "Pengatur Yantek",
    "name": "Amonita Zebua"
   }
  ],
