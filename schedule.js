@@ -1236,12 +1236,12 @@ window.PIKET_DATA = {
    "unit": "K3 Yantek"
   }
  },
- "theme": "idulfitri",
+ "theme": "nataru",
  "eventDate": "",
  "labels": {
   "umum": {
    "dutyTitle": "Koordinator & K3",
-   "standbyLabel": "Petugas standby di keypoints"
+   "standbyLabel": "Petugas standby di Keypoints"
   }
  }
 };
