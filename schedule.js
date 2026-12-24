@@ -107,7 +107,7 @@ window.PIKET_DATA = {
   },
   {
    "role": "K3L",
-   "name": "Rahmat Oktavianus",
+   "name": "Rahmat Oktavianus Lase",
    "days": [
     1,
     1,
