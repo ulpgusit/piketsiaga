@@ -1,4 +1,4 @@
-/* Data jadwal Piket Siaga Nataru. Diperbarui 2026-12-24 lewat admin.html. */
+/* Data jadwal Piket Siaga. Diperbarui 2026-12-24 lewat admin.html. */
 window.PIKET_DATA = {
  "version": 2,
  "updated": "2026-12-24",
@@ -1234,6 +1234,14 @@ window.PIKET_DATA = {
   "Rahmat Oktavianus Lase": {
    "phone": "6281362736538",
    "unit": "K3 Yantek"
+  }
+ },
+ "theme": "nataru",
+ "eventDate": "",
+ "labels": {
+  "umum": {
+   "dutyTitle": "Koordinator & K3",
+   "standbyLabel": "Petugas standby di keypoints"
   }
  }
 };
