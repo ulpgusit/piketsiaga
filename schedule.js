@@ -1,7 +1,7 @@
-/* Data jadwal Piket Siaga Nataru. Diperbarui 2026-12-21 lewat admin.html. */
+/* Data jadwal Piket Siaga Nataru. Diperbarui 2026-12-24 lewat admin.html. */
 window.PIKET_DATA = {
  "version": 2,
- "updated": "2026-12-21",
+ "updated": "2026-12-24",
  "title": "Piket Siaga Nataru",
  "org": "Pelayanan Teknik PT PLN (Persero) UP3 Nias",
  "unit": "ULP Gunungsitoli",
@@ -1092,7 +1092,7 @@ window.PIKET_DATA = {
    "unit": "KJ Tuhemberua"
   },
   "Juiran Rahmat Zebua": {
-   "phone": "",
+   "phone": "6282166489644",
    "unit": "KJ Alasa"
   },
   "Kasihnudin Telaumbanua": {
@@ -1116,7 +1116,7 @@ window.PIKET_DATA = {
    "unit": "ULP Gunungsitoli"
   },
   "Martur Periaman Zebua": {
-   "phone": "",
+   "phone": "6282166494926",
    "unit": "KJ Alasa"
   },
   "Mei Idaman Zandroto": {
@@ -1144,7 +1144,7 @@ window.PIKET_DATA = {
    "unit": "KJ Afulu"
   },
   "Nofanolo Mendrofa": {
-   "phone": "",
+   "phone": "6282216253897",
    "unit": "ULP Gunungsitoli"
   },
   "Noverman Gulo": {
@@ -1164,7 +1164,7 @@ window.PIKET_DATA = {
    "unit": "KJ Lahewa"
   },
   "Prosetiaman Buaya": {
-   "phone": "",
+   "phone": "6285362256971",
    "unit": "KJ Idano Gawo"
   },
   "Samaaro Lafau": {
