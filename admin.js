@@ -105,6 +105,16 @@
     if (L.areas.length !== draft.areas.length) cells += Math.abs(L.areas.length - draft.areas.length);
     return { period: false, cells };
   }
+  function describeChanges() {
+    const d = diffCount(); if (d.period) return 'perubahan periode/struktur jadwal';
+    const parts = [], same = (a, b) => JSON.stringify(canon(a)) === JSON.stringify(canon(b));
+    if (d.cells) parts.push(`${d.cells} perubahan sel`);
+    const L = normalize(clone(LIVE));
+    const k = [...new Set([...Object.keys(L.contacts), ...Object.keys(draft.contacts)])].filter(n => !same(L.contacts[n] || null, draft.contacts[n] || null)).length;
+    if (k) parts.push(`${k} perubahan kontak`);
+    if (!same(L.coordinators, draft.coordinators)) parts.push('perubahan koordinator');
+    return parts.join(', ') || 'perubahan info jadwal';
+  }
   function isDirty() { const s = stable(draft); return s !== stable(LIVE) && s !== localStorage.getItem(PUB_KEY); }
   function updateDirty() {
     const dirty = isDirty();
@@ -112,9 +122,8 @@
     $('quickPublish').classList.toggle('has-changes', dirty);
     const st = $('publishStatus');
     if (!dirty) { st.className = 'status-line clean'; st.textContent = localStorage.getItem(PUB_KEY) === stable(draft) && stable(draft) !== stable(LIVE) ? '✓ Draf ini sudah diterbitkan. Halaman publik akan berubah setelah GitHub Pages selesai memperbarui (±1 menit).' : '✓ Draf sama dengan data yang sedang tayang.'; return; }
-    const d = diffCount();
     st.className = 'status-line dirty';
-    st.textContent = d.period ? '⚠ Periode atau struktur jadwal berubah dan belum diterbitkan.' : `⚠ Ada ${d.cells} perubahan sel yang belum diterbitkan.`;
+    st.textContent = diffCount().period ? '⚠ Periode atau struktur jadwal berubah dan belum diterbitkan.' : `⚠ Ada ${describeChanges()} yang belum diterbitkan.`;
   }
 
   /* =================== Tabs =================== */
@@ -180,8 +189,8 @@
     $('matrix').innerHTML = html + '</tbody>';
   }
   function renderCoords() {
-    const html = `<thead><tr><th class="sticky1">Jabatan</th><th>Nama</th><th>Tiap hari</th>${draft.dates.map(head).join('')}<th></th></tr></thead><tbody>` +
-      (draft.coordinators.map((c, ci) => `<tr><td class="role-cell sticky1"><input data-c="${ci}" data-k="role" value="${esc(c.role)}" placeholder="Koordinator" /></td><td><input data-c="${ci}" data-k="name" value="${esc(c.name)}" list="names" placeholder="Nama" /></td><td class="mark"><input type="checkbox" data-call="${ci}" ${c.days.every(Boolean) ? 'checked' : ''} title="Bertugas setiap hari" /></td>${c.days.map((v, di) => `<td class="mark"><input type="checkbox" data-c="${ci}" data-day="${di}" ${v ? 'checked' : ''} /></td>`).join('')}<td class="mark"><button type="button" class="x-btn" data-delc="${ci}" title="Hapus">×</button></td></tr>`).join('') || `<tr><td colspan="${draft.dates.length + 4}" style="padding:14px">Belum ada koordinator.</td></tr>`) + '</tbody>';
+    const html = `<thead><tr><th class="sticky1">Jabatan</th><th>Nama</th><th>No. WhatsApp / HP</th><th>Tiap hari</th>${draft.dates.map(head).join('')}<th></th></tr></thead><tbody>` +
+      (draft.coordinators.map((c, ci) => `<tr><td class="role-cell sticky1"><input data-c="${ci}" data-k="role" value="${esc(c.role)}" placeholder="Koordinator" /></td><td><input data-c="${ci}" data-k="name" value="${esc(c.name)}" list="names" placeholder="Nama" /></td><td class="${validPhone(phoneOf(c.name)) ? '' : 'empty'}"><input data-cphone="${ci}" value="${esc(phoneOf(c.name))}" inputmode="tel" placeholder="mis. 0812…" aria-label="Nomor HP ${esc(c.name)}" /></td><td class="mark"><input type="checkbox" data-call="${ci}" ${c.days.every(Boolean) ? 'checked' : ''} title="Bertugas setiap hari" /></td>${c.days.map((v, di) => `<td class="mark"><input type="checkbox" data-c="${ci}" data-day="${di}" ${v ? 'checked' : ''} /></td>`).join('')}<td class="mark"><button type="button" class="x-btn" data-delc="${ci}" title="Hapus">×</button></td></tr>`).join('') || `<tr><td colspan="${draft.dates.length + 5}" style="padding:14px">Belum ada koordinator.</td></tr>`) + '</tbody>';
     $('coordGrid').innerHTML = html;
   }
   function renderDay() {
@@ -269,10 +278,17 @@
     save(); renderEditor();
     const inp = $('matrix').querySelector(`[data-areaname="${draft.areas.length - 1}"]`); if (inp) { inp.focus(); inp.select(); }
   });
-  $('coordGrid').addEventListener('input', e => { const t = e.target; if (t.dataset.k && t.dataset.c !== undefined) { draft.coordinators[t.dataset.c][t.dataset.k] = t.value; save(); } });
+  $('coordGrid').addEventListener('input', e => { const t = e.target; if (t.dataset.cphone !== undefined) { const c = draft.coordinators[t.dataset.cphone]; if (c.name.trim()) { setPhone(c.name, t.value, c.role); save(); } return; } if (t.dataset.k && t.dataset.c !== undefined) { draft.coordinators[t.dataset.c][t.dataset.k] = t.value; save(); } });
   $('coordGrid').addEventListener('change', e => {
     const t = e.target;
-    if (t.dataset.call !== undefined) { const c = draft.coordinators[t.dataset.call]; c.days = c.days.map(() => t.checked ? 1 : 0); save(); renderCoords(); }
+    if (t.dataset.cphone !== undefined) {
+      const c = draft.coordinators[t.dataset.cphone];
+      if (!c.name.trim()) { t.value = ''; toast('Isi nama koordinator dulu, baru nomornya.'); return; }
+      t.value = phoneOf(c.name); t.parentElement.className = validPhone(t.value) ? '' : 'empty'; laterChecks();
+      if (t.value && !validPhone(t.value)) toast('Nomor HP sepertinya belum lengkap. Periksa lagi.');
+    } else if (t.dataset.k === 'name') {
+      const p = $('coordGrid').querySelector(`[data-cphone="${t.dataset.c}"]`); p.value = phoneOf(t.value); p.parentElement.className = validPhone(p.value) ? '' : 'empty'; laterChecks();
+    } else if (t.dataset.call !== undefined) { const c = draft.coordinators[t.dataset.call]; c.days = c.days.map(() => t.checked ? 1 : 0); save(); renderCoords(); }
     else if (t.dataset.day !== undefined) { draft.coordinators[t.dataset.c].days[t.dataset.day] = t.checked ? 1 : 0; save(); renderCoords(); }
   });
   $('coordGrid').addEventListener('click', e => { const i = e.target.dataset.delc; if (i === undefined) return; draft.coordinators.splice(i, 1); save(); renderCoords(); });
@@ -328,6 +344,15 @@
   }
   $('checks').addEventListener('click', onFixClick);
   $('contactChecks').addEventListener('click', onFixClick);
+  function saveNewPhone(name) {
+    const inp = [...$('contactChecks').querySelectorAll('[data-newphone]')].find(x => x.dataset.newphone === name);
+    const phone = window.PiketXlsx.normPhone(inp.value);
+    if (!validPhone(phone)) { toast('Nomor HP belum lengkap. Contoh: 081234567890.'); inp.focus(); return; }
+    const co = draft.coordinators.find(c => nrm(c.name) === nrm(name));
+    setPhone(name, phone, co ? co.role : ''); save(true); renderContacts(); toast(`Nomor ${name} disimpan.`);
+  }
+  $('contactChecks').addEventListener('click', e => { const b = e.target.closest('[data-savephone]'); if (b) saveNewPhone(b.dataset.savephone); });
+  $('contactChecks').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset.newphone) saveNewPhone(e.target.dataset.newphone); });
 
   /* =================== Kontak =================== */
   const nrm = s => String(s).toLowerCase().replace(/\s+/g, ' ').trim();
@@ -357,6 +382,13 @@
     return top.length === 1 ? { best: top[0], alts: [] } : { best: null, alts: top };
   }
   const validPhone = p => /^62\d{8,13}$/.test(p || '');
+  const contactKey = name => Object.keys(draft.contacts).find(k => nrm(k) === nrm(name));
+  const phoneOf = name => { const k = contactKey(name); return k ? draft.contacts[k].phone : ''; };
+  function setPhone(name, raw, unit) {
+    const phone = window.PiketXlsx.normPhone(raw), k = contactKey(name);
+    if (k) draft.contacts[k].phone = phone;
+    else if (phone) draft.contacts[name.replace(/\s+/g, ' ').trim()] = { phone, unit: unit || '' };
+  }
   function scheduleNames() {
     const s = new Set();
     draft.areas.forEach(a => Object.values(a.shifts).forEach(arr => arr.forEach(v => v.trim() && s.add(v.trim()))));
@@ -373,13 +405,14 @@
       const fixable = rows.filter(r => r.s.best).map(r => [r.n, r.s.best]);
       out.push(`<details class="check-item warn"${compact ? '' : ' open'}><summary>⚠ ${missing.length} nama di jadwal tidak ada di daftar kontak${fixable.length ? ` · ${fixable.length} punya saran` : ''}</summary>
         ${fixable.length > 1 ? `<div class="sim-row"><span>Ganti semua nama di jadwal dengan saran dari data karyawan.</span><button type="button" class="btn primary sm" data-fixall="${esc(JSON.stringify(fixable))}">Samakan semua (${fixable.length})</button></div>` : ''}
-        ${rows.map(r => `<div class="sim-row"><span><b>${esc(r.n)}</b>${r.s.best ? ` → ${esc(r.s.best)}` : r.s.alts.length ? ` → mungkin: ${esc(r.s.alts.join(' / '))}` : ' — tidak ditemukan, tambahkan di Kontak'}</span>${r.s.best ? `<button type="button" class="btn soft sm" data-fix="${esc(r.n)}" data-to="${esc(r.s.best)}">Samakan</button>` : ''}</div>`).join('')}</details>`);
+        ${rows.map(r => `<div class="sim-row"><span><b>${esc(r.n)}</b>${r.s.best ? ` → ${esc(r.s.best)}` : r.s.alts.length ? ` → mungkin: ${esc(r.s.alts.join(' / '))}` : ' — belum ada di kontak'}</span>${compact ? '' : `<span class="quick-add"><input type="tel" data-newphone="${esc(r.n)}" placeholder="No. HP, mis. 0812…" aria-label="Nomor HP ${esc(r.n)}" /><button type="button" class="btn soft sm" data-savephone="${esc(r.n)}">Simpan nomor</button></span>`}${r.s.best ? `<button type="button" class="btn soft sm" data-fix="${esc(r.n)}" data-to="${esc(r.s.best)}">Samakan</button>` : ''}</div>`).join('')}</details>`);
     } else out.push(`<div class="check-item ok"><span>✓ Semua nama di jadwal ada di daftar kontak.</span></div>`);
     const used = new Set(scheduleNames().map(nrm));
     const noPhone = cn.filter(n => used.has(nrm(n)) && !validPhone(draft.contacts[n].phone));
     if (noPhone.length) out.push(`<div class="check-item warn"><span>⚠ ${noPhone.length} petugas terjadwal belum punya nomor HP valid: ${esc(noPhone.join(', '))}</span></div>`);
     return out;
   }
+  const waTest = p => `<a class="wa-test" href="https://wa.me/${esc(p)}" target="_blank" rel="noopener" title="Uji WhatsApp">WA</a>`;
   let crows = [];
   function renderContacts() {
     crows = Object.entries(draft.contacts).sort((a, b) => a[0].localeCompare(b[0], 'id')).map(([name, v]) => ({ name, phone: v.phone, unit: v.unit }));
@@ -390,7 +423,7 @@
     const q = nrm($('contactSearch').value || '');
     $('contactTitle').textContent = `Daftar kontak (${crows.length})`;
     $('contactGrid').innerHTML = `<thead><tr><th>#</th><th>Nama (sesuai jadwal)</th><th>No. WhatsApp / HP</th><th>Unit / lokasi</th><th></th></tr></thead><tbody>${crows.map((r, i) => q && !nrm(r.name).includes(q) ? '' :
-      `<tr><td class="num">${i + 1}</td><td><input data-ci="${i}" data-k="name" value="${esc(r.name)}" /></td><td class="${validPhone(r.phone) ? '' : 'bad'}"><input data-ci="${i}" data-k="phone" value="${esc(r.phone)}" inputmode="tel" placeholder="belum ada" /></td><td><input data-ci="${i}" data-k="unit" value="${esc(r.unit)}" /></td><td class="tools">${validPhone(r.phone) ? `<a class="wa-test" href="https://wa.me/${esc(r.phone)}" target="_blank" rel="noopener" title="Uji WhatsApp">WA</a>` : ''}<button type="button" class="x-btn" data-delci="${i}" title="Hapus">×</button></td></tr>`).join('')}</tbody>`;
+      `<tr><td class="num">${i + 1}</td><td><input data-ci="${i}" data-k="name" value="${esc(r.name)}" /></td><td class="${validPhone(r.phone) ? '' : 'bad'}"><input data-ci="${i}" data-k="phone" value="${esc(r.phone)}" inputmode="tel" placeholder="belum ada" /></td><td><input data-ci="${i}" data-k="unit" value="${esc(r.unit)}" /></td><td class="tools">${validPhone(r.phone) ? waTest(r.phone) : ''}<button type="button" class="x-btn" data-delci="${i}" title="Hapus">×</button></td></tr>`).join('')}</tbody>`;
   }
   function syncContacts() {
     const obj = {};
@@ -399,8 +432,15 @@
   }
   $('contactGrid').addEventListener('input', e => { const t = e.target; if (t.dataset.ci === undefined) return; crows[t.dataset.ci][t.dataset.k] = t.value; syncContacts(); });
   $('contactGrid').addEventListener('change', e => {
-    const t = e.target; if (t.dataset.k !== 'phone') { renderContacts(); return; }
-    crows[t.dataset.ci].phone = window.PiketXlsx.normPhone(t.value); syncContacts(); drawContactRows(); $('contactChecks').innerHTML = contactIssues().join('');
+    // Baris diperbarui di tempat (tidak diurutkan ulang) supaya pengisian tidak terputus.
+    const t = e.target; if (t.dataset.ci === undefined) return;
+    if (t.dataset.k === 'phone') {
+      const r = crows[t.dataset.ci], ok = validPhone(r.phone = window.PiketXlsx.normPhone(t.value));
+      t.value = r.phone; t.parentElement.className = ok ? '' : 'bad'; syncContacts();
+      const tools = t.closest('tr').querySelector('.tools'), wa = tools.querySelector('.wa-test'); if (wa) wa.remove();
+      if (ok) tools.insertAdjacentHTML('afterbegin', waTest(r.phone));
+    }
+    $('contactChecks').innerHTML = contactIssues().join('');
   });
   $('contactGrid').addEventListener('click', e => { const i = e.target.dataset.delci; if (i === undefined) return; if (!confirm(`Hapus kontak "${crows[i].name}"?`)) return; crows.splice(i, 1); syncContacts(); renderContacts(); });
   $('addContact').addEventListener('click', () => { crows.unshift({ name: '', phone: '', unit: '' }); $('contactSearch').value = ''; drawContactRows(); $('contactGrid').querySelector('input[data-ci="0"]').focus(); });
@@ -649,8 +689,7 @@
       return;
     }
     if (!isDirty()) { toast('Tidak ada perubahan baru. Data di GitHub sudah sama.'); return; }
-    const d = diffCount();
-    const what = d.period ? 'perubahan periode/struktur jadwal' : `${d.cells} perubahan sel`;
+    const what = describeChanges();
     if (!confirm(`Terbitkan ${what} ke situs sekarang?`)) return;
     const btn = $('quickPublish'), label = btn.textContent; btn.disabled = true; btn.textContent = 'Menerbitkan…';
     try { await ghPublish(); toast('✓ Tersimpan & terbit. Situs berubah dalam ±1–3 menit.'); }
