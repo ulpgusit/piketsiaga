@@ -137,6 +137,11 @@ tr.area-end td{border-bottom:2px solid #c9d6cb}
 .contact-grid .x-btn{width:34px;height:34px;vertical-align:middle}
 .quick-add{display:inline-flex;flex-wrap:wrap;gap:8px}
 .quick-add input{height:36px;width:200px;border:1.5px solid #d4ddd4;border-radius:10px;padding:0 10px;background:#fff}
+.pair{margin-top:20px;padding-top:18px;border-top:1px solid var(--line)}
+.qr-box{text-align:center;margin-top:14px}
+.qr-box canvas{width:min(100%,340px);height:auto;image-rendering:pixelated;border:1px solid var(--line);border-radius:12px}
+.qr-box ol{text-align:left;max-width:420px;margin:12px auto;padding-left:22px;line-height:1.6}
+.card .qr-warn{max-width:440px;margin:0 auto;color:var(--ink);padding:12px 14px;border-radius:10px;background:var(--red2)}
 .search-in{height:36px;border:1.5px solid #d4ddd4;border-radius:10px;padding:0 10px;background:#fbfcf9;min-width:180px}
 
 .publish-btn{background:var(--yellow);color:var(--ink);font-weight:800;border:0}
@@ -194,4 +199,14 @@ tr.area-end td{border-bottom:2px solid #c9d6cb}
   .sig-row .x-btn{width:100%}
   .area-cell{min-width:150px;width:150px}
   .panel-head h2{font-size:25px}
+}
+
+@media (max-width:600px){
+  .a-top .a-top-actions,.a-top-actions{width:100%;display:flex;gap:8px;margin-left:0}
+  .a-top-actions .btn{padding-left:10px;padding-right:10px;font-size:14px;white-space:nowrap;flex:1 1 auto;justify-content:center}
+}
+@media (max-width:600px){
+  .pub-grid>*,.card,.row-gap,.row-gap>*{min-width:0}
+  .card .btn{white-space:normal;max-width:100%}
+  .card .hint,.card p{overflow-wrap:anywhere}
 }

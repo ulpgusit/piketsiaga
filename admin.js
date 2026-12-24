@@ -669,6 +669,7 @@
       if (!r.ok) throw new Error(`GitHub menjawab ${r.status}: ${j.message || ''}`);
       if (j.permissions && !j.permissions.push) throw new Error('403: token hanya bisa membaca, belum bisa menulis.');
       ghSaveConf(c); refreshGhStatus();
+      syncFromGitHub();
       say('✓ Terhubung. Mulai sekarang cukup klik “Simpan & terbitkan” di bagian atas.');
       toast('Terhubung ke GitHub.');
     } catch (err) { say('✗ ' + (err.message || err)); const h = ghErrHelp(String(err.message || err)); if (h) say('  ' + h); }
@@ -678,6 +679,47 @@
     if (!confirm('Hapus token GitHub dari perangkat ini?')) return;
     $('ghToken').value = ''; sessionStorage.removeItem('piketGhToken'); ghSaveConf(ghConf()); refreshGhStatus(); toast('Token dihapus dari perangkat ini.');
   });
+
+  /* ---- Hubungkan perangkat lain lewat QR ----
+     Data ada di bagian "#" alamat, yang tidak ikut terkirim ke server, dan langsung dihapus dari alamat setelah dibaca. */
+  const PAIR = '#hubungkan=';
+  let pairing = null, qrT;
+  function readPairing() {
+    if (!location.hash.startsWith(PAIR)) return;
+    try {
+      const [owner, repo, branch, path, token] = atob(location.hash.slice(PAIR.length).replace(/-/g, '+').replace(/_/g, '/')).split('\n');
+      if (owner && repo && token) pairing = { owner, repo, branch, path, token };
+    } catch (e) { }
+    history.replaceState(null, '', location.pathname + location.search);
+    if (!pairing) toast('QR tidak terbaca lengkap. Pindai ulang.');
+  }
+  function applyPairing() {
+    if (!pairing) return;
+    const c = pairing; pairing = null;
+    if (!confirm(`Hubungkan perangkat ini ke GitHub ${c.owner}/${c.repo}?\n\nToken akan disimpan di perangkat ini. Lanjutkan hanya jika ini perangkat Anda sendiri.`)) return;
+    $('ghOwner').value = c.owner; $('ghRepo').value = c.repo; $('ghBranch').value = c.branch || 'main'; $('ghPath').value = c.path || 'schedule.js'; $('ghToken').value = c.token;
+    $('ghRemember').checked = true;
+    showTab('publish'); $('ghTest').click();
+  }
+  function pairUrl(c) {
+    const local = !/^https:$/.test(location.protocol) || /^(localhost|127\.|\[)/.test(location.hostname);
+    const base = local ? `https://${c.owner}.github.io/${c.repo.toLowerCase() === `${c.owner}.github.io`.toLowerCase() ? '' : c.repo + '/'}admin.html` : location.origin + location.pathname;
+    return base + PAIR + btoa([c.owner, c.repo, c.branch, c.path, c.token].join('\n')).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  function hideQr() {
+    clearTimeout(qrT); $('qrBox').hidden = true; $('ghQr').textContent = 'Tampilkan QR';
+    const cv = $('qrCanvas'); cv.width = cv.height = 1;
+  }
+  $('ghQr').addEventListener('click', () => {
+    if (!$('qrBox').hidden) { hideQr(); return; }
+    if (!ghReady()) { toast('Perangkat ini belum terhubung. Isi token dulu, lalu klik “Hubungkan & uji”.'); return; }
+    try { window.PiketQR.draw($('qrCanvas'), pairUrl(ghConf())); } catch (err) { toast('QR gagal dibuat: ' + err.message); return; }
+    $('qrBox').hidden = false; $('ghQr').textContent = 'Sembunyikan QR';
+    $('qrBox').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    qrT = setTimeout(hideQr, 120000);
+  });
+  window.addEventListener('hashchange', () => { readPairing(); if (draft) applyPairing(); });
+  readPairing();
 
   // Tombol cepat di header
   $('quickPublish').addEventListener('click', async () => {
@@ -709,7 +751,7 @@
     updateDirty();
     $('saveText').textContent = localStorage.getItem(DRAFT_KEY) ? 'Draf dimuat dari perangkat ini' : 'Memakai data yang sedang tayang';
     refreshGhStatus();
-    syncFromGitHub();
+    if (pairing) applyPairing(); else syncFromGitHub();
   }
   /* Ambil schedule.js terbaru langsung dari GitHub (tanpa cache), agar perangkat lain tidak menimpa data yang lebih baru. */
   async function syncFromGitHub() {
