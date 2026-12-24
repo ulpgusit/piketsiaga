@@ -1236,7 +1236,7 @@ window.PIKET_DATA = {
    "unit": "K3 Yantek"
   }
  },
- "theme": "nataru",
+ "theme": "idulfitri",
  "eventDate": "",
  "labels": {
   "umum": {
