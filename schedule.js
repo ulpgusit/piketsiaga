@@ -1230,6 +1230,10 @@ window.PIKET_DATA = {
   "Yuliamansyah Dodi Nazara": {
    "phone": "6282277193133",
    "unit": "KJ Afulu"
+  },
+  "Rahmat Oktavianus Lase": {
+   "phone": "6281362736538",
+   "unit": "K3 Yantek"
   }
  }
 };
