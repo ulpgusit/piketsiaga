@@ -1167,10 +1167,6 @@ window.PIKET_DATA = {
    "phone": "6285362256971",
    "unit": "KJ Idano Gawo"
   },
-  "Rahmat Oktavianus Lase": {
-   "phone": "6281362736538",
-   "unit": "K3L ULP Gunungsitoli"
-  },
   "Samaaro Lafau": {
    "phone": "6285361755225",
    "unit": "KJ Idano Gawo"
