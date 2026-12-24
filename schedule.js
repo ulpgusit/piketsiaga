@@ -78,7 +78,7 @@ window.PIKET_DATA = {
    ]
   },
   {
-   "role": "Koordinator Yantek",
+   "role": "Pengatur Yantek",
    "name": "Amonita Zebua",
    "days": [
     1,
