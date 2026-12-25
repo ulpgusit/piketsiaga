@@ -1,7 +1,7 @@
-/* Data jadwal Piket Siaga. Diperbarui 2026-12-24 lewat admin.html. */
+/* Data jadwal Piket Siaga. Diperbarui 2026-12-25 lewat admin.html. */
 window.PIKET_DATA = {
  "version": 2,
- "updated": "2026-12-24",
+ "updated": "2026-12-25",
  "title": "Piket Siaga Nataru",
  "org": "Pelayanan Teknik PT PLN (Persero) UP3 Nias",
  "unit": "ULP Gunungsitoli",
@@ -50,7 +50,7 @@ window.PIKET_DATA = {
  ],
  "coordinators": [
   {
-   "role": "Koordinator Yantek",
+   "role": "Piket Koordinator Zona",
    "name": "Friaman Gea",
    "days": [
     1,
@@ -78,7 +78,7 @@ window.PIKET_DATA = {
    ]
   },
   {
-   "role": "Pengatur Yantek",
+   "role": "Piket Koordinator",
    "name": "Amonita Zebua",
    "days": [
     1,
@@ -106,8 +106,8 @@ window.PIKET_DATA = {
    ]
   },
   {
-   "role": "K3 Yantek",
-   "name": "Rahmat Oktavianus Lase",
+   "role": "K3",
+   "name": "Rahmat Oktavianus",
    "days": [
     1,
     1,
@@ -906,7 +906,7 @@ window.PIKET_DATA = {
    }
   }
  ],
- "standby": "Tim Har, Tim Rintis 1, Tim Rintis 2, Tim Rintis 3",
+ "standby": "Sesuai jadwal di tiap keypoints 📍 ",
  "signatories": [
   {
    "label": "Diketahui oleh",
@@ -925,12 +925,12 @@ window.PIKET_DATA = {
   },
   {
    "label": "Dibuat oleh",
-   "role": "Koordinator Yantek",
+   "role": "Koordinator Piket",
    "name": "Friaman Gea"
   },
   {
    "label": "Dibuat oleh",
-   "role": "Pengatur Yantek",
+   "role": "Koordinator Piket",
    "name": "Amonita Zebua"
   }
  ],
@@ -1048,7 +1048,7 @@ window.PIKET_DATA = {
    "unit": "KJ Idano Gawo"
   },
   "Friaman Gea": {
-   "phone": "6282166487248",
+   "phone": "6281370806420",
    "unit": "Koordinator"
   },
   "Herdiyanto Gea": {
@@ -1167,6 +1167,10 @@ window.PIKET_DATA = {
    "phone": "6285362256971",
    "unit": "KJ Idano Gawo"
   },
+  "Rahmat Oktavianus": {
+   "phone": "6281362736538",
+   "unit": "K3"
+  },
   "Samaaro Lafau": {
    "phone": "6285361755225",
    "unit": "KJ Idano Gawo"
@@ -1230,18 +1234,19 @@ window.PIKET_DATA = {
   "Yuliamansyah Dodi Nazara": {
    "phone": "6282277193133",
    "unit": "KJ Afulu"
-  },
-  "Rahmat Oktavianus Lase": {
-   "phone": "6281362736538",
-   "unit": "K3 Yantek"
   }
  },
  "theme": "nataru",
  "eventDate": "",
  "labels": {
+  "nataru": {
+   "lead": "Siapa yang berjaga sekarang, jadwal tiap hari, dan giliran setiap petugas Pelayanan Teknik {unit} selama Siaga Nataru di tiap Keypoints."
+  },
   "umum": {
    "dutyTitle": "Koordinator & K3",
-   "standbyLabel": "Petugas standby di Keypoints"
+   "standbyLabel": "Petugas standby di Keypoint",
+   "nowTitle": "Giliran piket keypoint"
   }
- }
+ },
+ "archives": []
 };
