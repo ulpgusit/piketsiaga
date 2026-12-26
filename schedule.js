@@ -1234,6 +1234,10 @@ window.PIKET_DATA = {
   "Rahmat Oktavianus Lase": {
    "phone": "6281362736538",
    "unit": "K3 Yantek"
+  },
+  "Rahmat Lase": {
+   "phone": "6281362736538",
+   "unit": "K3 Yantek"
   }
  },
  "theme": "nataru",
